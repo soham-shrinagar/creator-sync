@@ -1,0 +1,163 @@
+@import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Manrope:wght@400;500;600;700;800&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: light;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    @apply bg-linen font-sans text-ink antialiased;
+    background-image:
+      radial-gradient(circle at top left, rgba(214, 122, 81, 0.15), transparent 24%),
+      radial-gradient(circle at 88% 16%, rgba(96, 154, 143, 0.16), transparent 22%),
+      radial-gradient(circle at 50% 100%, rgba(239, 200, 116, 0.12), transparent 28%),
+      linear-gradient(180deg, #f8f4ec 0%, #f3eee6 48%, #efe9df 100%);
+    min-height: 100vh;
+    position: relative;
+  }
+
+  body::before {
+    background-image:
+      linear-gradient(rgba(28, 35, 32, 0.035) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(28, 35, 32, 0.035) 1px, transparent 1px);
+    background-position: center;
+    background-size: 72px 72px;
+    content: '';
+    inset: 0;
+    mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.3), transparent 88%);
+    pointer-events: none;
+    position: fixed;
+    z-index: -1;
+  }
+
+  * {
+    @apply box-border;
+  }
+
+  a {
+    @apply transition-all duration-200;
+  }
+
+  button,
+  input,
+  textarea,
+  select {
+    font: inherit;
+  }
+
+  ::selection {
+    background: rgba(188, 98, 64, 0.18);
+    color: #1c2320;
+  }
+
+  ::-webkit-scrollbar {
+    height: 10px;
+    width: 10px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: rgba(28, 35, 32, 0.06);
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: rgba(28, 35, 32, 0.18);
+    border-radius: 999px;
+  }
+}
+
+@layer components {
+  .panel {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.82), rgba(255, 255, 255, 0.62));
+    backdrop-filter: blur(24px);
+    border: 1px solid rgba(28, 35, 32, 0.09);
+    border-radius: 2rem;
+    box-shadow: 0 28px 70px rgba(67, 52, 31, 0.09);
+  }
+
+  .field {
+    @apply w-full rounded-[1.4rem] border bg-white/75 px-4 py-3.5 text-ink transition duration-200 focus:bg-white focus:outline-none;
+    border-color: rgba(28, 35, 32, 0.1);
+  }
+
+  .field::placeholder {
+    color: rgba(28, 35, 32, 0.35);
+  }
+
+  .field:focus {
+    border-color: rgba(214, 122, 81, 0.85);
+    box-shadow: 0 0 0 4px rgba(239, 195, 169, 0.5);
+  }
+
+  .label {
+    @apply mb-2 block text-sm font-semibold tracking-[0.02em];
+    color: rgba(28, 35, 32, 0.7);
+  }
+
+  .btn-primary {
+    @apply inline-flex items-center justify-center rounded-full bg-ink px-5 py-3 text-sm font-semibold text-linen shadow-soft transition duration-200;
+  }
+
+  .btn-secondary {
+    @apply inline-flex items-center justify-center rounded-full border bg-white/75 px-5 py-3 text-sm font-semibold text-ink transition duration-200;
+    border-color: rgba(28, 35, 32, 0.1);
+  }
+
+  .btn-primary:hover,
+  .btn-secondary:hover {
+    transform: translateY(-2px);
+  }
+
+  .btn-primary:hover {
+    background: rgba(28, 35, 32, 0.92);
+  }
+
+  .btn-secondary:hover {
+    background: rgba(255, 255, 255, 0.96);
+    border-color: rgba(28, 35, 32, 0.18);
+  }
+
+  .eyebrow {
+    @apply inline-flex items-center gap-2 rounded-full border bg-white/70 px-3.5 py-1.5 text-[11px] font-semibold uppercase tracking-[0.28em];
+    border-color: rgba(28, 35, 32, 0.1);
+    color: rgba(28, 35, 32, 0.55);
+  }
+
+  .section-heading {
+    @apply font-display text-4xl font-semibold tracking-[-0.03em] text-ink sm:text-5xl;
+  }
+
+  .section-copy {
+    @apply text-base leading-8 sm:text-lg;
+    color: rgba(28, 35, 32, 0.62);
+  }
+}
+
+@layer utilities {
+  .gradient-text {
+    background: linear-gradient(135deg, #1c2320 0%, #45665e 48%, #bc6240 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .soft-ring {
+    box-shadow:
+      0 0 0 1px rgba(28, 35, 32, 0.06),
+      0 18px 40px rgba(82, 63, 31, 0.08);
+  }
+
+  .story-grid {
+    background-image: linear-gradient(180deg, rgba(28, 35, 32, 0.06), rgba(28, 35, 32, 0.06));
+    background-position: left bottom;
+    background-repeat: no-repeat;
+    background-size: 100% 1px;
+  }
+}
