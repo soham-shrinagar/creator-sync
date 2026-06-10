@@ -43,56 +43,56 @@ const SwipeCard = ({ profile, onSwipe }) => {
       ];
 
   return (
-    <div className={`relative w-full max-w-[26rem] ${animClass}`}>
-      <article className="relative overflow-hidden rounded-[2.2rem] border border-ink/10 bg-white/80 shadow-[0_28px_70px_rgba(57,46,30,0.14)] backdrop-blur-xl">
-        <div className="relative h-[25rem] overflow-hidden">
+    <div className={`relative w-full max-w-[24rem] ${animClass}`}>
+      <article className="overflow-hidden rounded-[1.75rem] border border-ink/8 bg-white/85 shadow-[0_20px_50px_rgba(57,46,30,0.1)]">
+        <div className="relative h-[22rem] overflow-hidden">
           <img src={avatarSrc} alt={profile.displayName} className="h-full w-full object-cover" />
-          <div className="absolute inset-0 bg-gradient-to-t from-[#171d1b] via-[#171d1b]/20 to-transparent" />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#171d1b] via-[#171d1b]/15 to-transparent" />
 
-          <div className="absolute left-5 right-5 top-5 flex items-center justify-between gap-3">
-            <span className="rounded-full bg-white/85 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.24em] text-ink soft-ring">
+          <div className="absolute left-4 right-4 top-4 flex items-center justify-between gap-2">
+            <span className="rounded-full bg-white/90 px-2.5 py-1 text-xs capitalize text-ink/60">
               {profile.role}
             </span>
             {profile.location ? (
-              <span className="rounded-full bg-ink/70 px-3 py-1.5 text-xs font-medium text-linen backdrop-blur">
+              <span className="rounded-full bg-ink/65 px-2.5 py-1 text-xs text-linen backdrop-blur">
                 {profile.location}
               </span>
             ) : null}
           </div>
 
-          <div className="absolute bottom-5 left-5 right-5">
-            <h2 className="font-display text-4xl font-semibold tracking-[-0.04em] text-white">{profile.displayName}</h2>
+          <div className="absolute bottom-4 left-4 right-4">
+            <h2 className="font-display text-3xl font-semibold tracking-[-0.03em] text-white">{profile.displayName}</h2>
             {profile.role === 'influencer' && profile.handle ? (
-              <p className="mt-2 text-sm font-medium text-white/78">{profile.handle}</p>
+              <p className="mt-1 text-sm text-white/75">{profile.handle}</p>
             ) : null}
           </div>
         </div>
 
-        <div className="space-y-6 px-5 py-6 sm:px-6">
-          {profile.bio ? <p className="text-sm leading-7 text-ink/70">{profile.bio}</p> : null}
+        <div className="space-y-4 px-4 py-5 sm:px-5">
+          {profile.bio ? <p className="text-sm leading-6 text-ink/65 line-clamp-3">{profile.bio}</p> : null}
 
-          <div className="grid gap-4 border-y border-ink/10 py-4 sm:grid-cols-3">
+          <div className="grid gap-3 border-y border-ink/8 py-3 sm:grid-cols-3">
             {stats.map((item) => (
               <div key={item.label}>
-                <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-ink/40">{item.label}</p>
-                <p className="mt-2 text-sm font-semibold leading-6 text-ink">{item.value}</p>
+                <p className="text-xs text-ink/42">{item.label}</p>
+                <p className="mt-1 text-sm font-medium text-ink">{item.value}</p>
               </div>
             ))}
           </div>
 
           {tags?.length ? (
-            <div className="flex flex-wrap gap-2">
-              {tags.slice(0, 5).map((tag, index) => (
+            <div className="flex flex-wrap gap-1.5">
+              {tags.slice(0, 4).map((tag, index) => (
                 <CategoryTag key={tag} label={tag} index={index} />
               ))}
             </div>
           ) : null}
 
-          <div className="flex gap-3">
+          <div className="flex gap-2 pt-1">
             <button onClick={() => handleSwipe('pass')} className="btn-secondary flex-1 border-clay-200 text-clay-700">
               Pass
             </button>
-            <button onClick={() => handleSwipe('like')} className="btn-primary flex-1 bg-ink">
+            <button onClick={() => handleSwipe('like')} className="btn-primary flex-1">
               Like
             </button>
           </div>

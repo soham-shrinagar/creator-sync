@@ -10,25 +10,21 @@ const MatchModal = ({ matchedProfile, onClose }) => {
     : `https://ui-avatars.com/api/?name=${encodeURIComponent(matchedProfile?.displayName || '?')}&background=d67a51&color=fff&size=200`;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/25 px-4 backdrop-blur-md">
-      <div className="panel w-full max-w-lg p-8 text-center animate-pop-in sm:p-10">
-        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-ink text-2xl text-linen">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/20 px-4 backdrop-blur-sm">
+      <div className="panel w-full max-w-sm p-7 text-center animate-pop-in sm:p-8">
+        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-ink text-lg text-linen">
           ✦
         </div>
-        <p className="mt-6 text-[11px] font-semibold uppercase tracking-[0.24em] text-ink/44">Mutual interest</p>
-        <h2 className="mt-3 font-display text-5xl font-semibold tracking-[-0.05em] text-ink">It&apos;s a match</h2>
-        <p className="mx-auto mt-4 max-w-sm text-base leading-7 text-ink/62">
-          You and <span className="font-semibold text-ink">{matchedProfile?.displayName}</span> liked each other. The
-          conversation can move forward now.
+        <h2 className="mt-5 font-display text-3xl font-semibold tracking-[-0.03em] text-ink">It&apos;s a match</h2>
+        <p className="mx-auto mt-3 max-w-xs text-sm leading-6 text-ink/58">
+          You and <span className="font-semibold text-ink">{matchedProfile?.displayName}</span> liked each other.
         </p>
 
-        <div className="mt-8 flex justify-center">
-          <div className="rounded-full border border-ink/10 bg-white/75 p-2 soft-ring">
-            <img src={avatarSrc} alt={matchedProfile?.displayName} className="h-28 w-28 rounded-full object-cover" />
-          </div>
+        <div className="mt-6 flex justify-center">
+          <img src={avatarSrc} alt={matchedProfile?.displayName} className="h-24 w-24 rounded-full border-4 border-white object-cover shadow-soft" />
         </div>
 
-        <div className="mt-10 flex flex-col gap-3 sm:flex-row">
+        <div className="mt-7 flex flex-col gap-2">
           <button
             onClick={() => {
               onClose();

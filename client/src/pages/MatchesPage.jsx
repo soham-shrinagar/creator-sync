@@ -28,23 +28,20 @@ const MatchesPage = () => {
 
   if (loading) {
     return (
-      <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
-        <div className="space-y-4">
-          {Array.from({ length: 4 }).map((_, index) => (
-            <div key={index} className="h-32 animate-pulse rounded-[2rem] bg-white/72" />
-          ))}
-        </div>
+      <div className="page-shell space-y-3">
+        {Array.from({ length: 4 }).map((_, index) => (
+          <div key={index} className="h-24 animate-pulse rounded-2xl bg-white/70" />
+        ))}
       </div>
     );
   }
 
   if (error) {
     return (
-      <div className="mx-auto max-w-3xl px-4 py-20 text-center sm:px-6">
-        <div className="panel p-8 sm:p-10">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-ink/44">Matches</p>
-          <h2 className="mt-3 font-display text-4xl font-semibold tracking-[-0.04em] text-ink">Couldn&apos;t load matches</h2>
-          <p className="mx-auto mt-4 max-w-xl text-base leading-7 text-ink/62">{error}</p>
+      <div className="page-shell flex justify-center py-12">
+        <div className="panel w-full max-w-md p-8 text-center">
+          <h2 className="page-title">Couldn&apos;t load matches</h2>
+          <p className="page-lead mx-auto">{error}</p>
         </div>
       </div>
     );
@@ -52,12 +49,11 @@ const MatchesPage = () => {
 
   if (!matches.length) {
     return (
-      <div className="mx-auto max-w-3xl px-4 py-20 text-center sm:px-6">
-        <div className="panel p-8 sm:p-10">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-ink/44">No matches yet</p>
-          <h2 className="mt-3 font-display text-4xl font-semibold tracking-[-0.04em] text-ink">The right ones will build up here</h2>
-          <p className="mx-auto mt-4 max-w-xl text-base leading-7 text-ink/62">
-            Keep swiping and mutual interest will turn this into a clean, living shortlist.
+      <div className="page-shell flex justify-center py-12">
+        <div className="panel w-full max-w-md p-8 text-center">
+          <h2 className="page-title">No matches yet</h2>
+          <p className="page-lead mx-auto">
+            Keep swiping — mutual interest will show up here.
           </p>
         </div>
       </div>
@@ -65,20 +61,15 @@ const MatchesPage = () => {
   }
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
-      <div className="mb-10 grid gap-6 lg:grid-cols-[0.95fr_1.05fr] lg:items-end">
-        <div>
-          <div className="eyebrow">Mutual connections</div>
-          <h1 className="mt-6 font-display text-5xl font-semibold tracking-[-0.045em] text-ink sm:text-6xl">
-            Every match, organized without the clutter.
-          </h1>
-        </div>
-        <p className="max-w-xl text-base leading-8 text-ink/62">
-          Open any profile to review details again, compare fit, and decide which partnership deserves your next step.
+    <div className="page-shell">
+      <div className="max-w-2xl">
+        <h1 className="page-title">Matches</h1>
+        <p className="page-lead">
+          {matches.length} mutual connection{matches.length === 1 ? '' : 's'}. Open a profile to review fit.
         </p>
       </div>
 
-      <div className="panel overflow-hidden">
+      <div className="panel mt-8 overflow-hidden">
         {matches.map(({ matchId, matchedAt, profile }, index) => {
           const avatarSrc = profile.avatar
             ? `${BASE_URL}/uploads/${profile.avatar}`
@@ -89,32 +80,34 @@ const MatchesPage = () => {
             <button
               key={matchId}
               onClick={() => navigate(`/profile/${profile.user._id}`)}
-              className={`grid w-full gap-5 px-5 py-5 text-left transition hover:bg-ink/[0.03] sm:grid-cols-[88px_1fr_auto] sm:items-center sm:px-6 ${
-                index ? 'border-t border-ink/10' : ''
+              className={`flex w-full items-center gap-4 px-5 py-4 text-left transition hover:bg-ink/[0.03] sm:px-6 ${
+                index ? 'border-t border-ink/8' : ''
               }`}
             >
-              <img src={avatarSrc} alt={profile.displayName} className="h-20 w-20 rounded-[1.4rem] object-cover shadow-soft" />
+              <img src={avatarSrc} alt={profile.displayName} className="h-14 w-14 shrink-0 rounded-xl object-cover" />
 
-              <div>
-                <div className="flex flex-wrap items-center gap-3">
-                  <h2 className="font-display text-3xl font-semibold tracking-[-0.035em] text-ink">{profile.displayName}</h2>
-                  <span className="rounded-full border border-ink/10 bg-white/76 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.22em] text-ink/46">
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="font-display text-xl font-semibold tracking-[-0.02em] text-ink">
+                    {profile.displayName}
+                  </h2>
+                  <span className="rounded-full border border-ink/8 bg-white/70 px-2 py-0.5 text-xs capitalize text-ink/45">
                     {profile.role}
                   </span>
                 </div>
-                <p className="mt-2 text-sm text-ink/52">Matched on {new Date(matchedAt).toLocaleDateString()}</p>
+                <p className="mt-1 text-sm text-ink/45">
+                  Matched {new Date(matchedAt).toLocaleDateString()}
+                </p>
                 {tags?.length ? (
-                  <div className="mt-4 flex flex-wrap gap-2">
-                    {tags.slice(0, 4).map((tag, tagIndex) => (
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {tags.slice(0, 3).map((tag, tagIndex) => (
                       <CategoryTag key={tag} label={tag} index={tagIndex} />
                     ))}
                   </div>
                 ) : null}
               </div>
 
-              <div className="justify-self-start sm:justify-self-end">
-                <span className="text-sm font-semibold text-clay-600">Open profile</span>
-              </div>
+              <span className="hidden shrink-0 text-sm font-medium text-clay-600 sm:inline">View →</span>
             </button>
           );
         })}

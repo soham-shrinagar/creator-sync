@@ -27,7 +27,7 @@ app.use('/api/swipe', require('./routes/swipeRoutes'));
 app.use('/api/matches', require('./routes/matchRoutes'));
 app.use('/api/analytics', require('./routes/analyticsRoutes'));
 
-app.get('/', (req, res) => res.send('InfluenceMatch API is running'));
+app.get('/', (req, res) => res.send('CreatorSync API is running'));
 
 app.use((err, req, res, next) => {
   if (err) {

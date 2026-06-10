@@ -14,13 +14,10 @@ const emptyForm = {
   brandCategory: '', targetAudience: '', campaignInterests: [], budgetTier: '', campaignTypes: [], activeCampaigns: '', role: 'influencer',
 };
 
-const SectionBlock = ({ title, copy, children }) => (
-  <section className="border-t border-ink/10 pt-7 first:border-t-0 first:pt-0">
-    <div className="mb-6">
-      <h2 className="font-display text-3xl font-semibold tracking-[-0.04em] text-ink">{title}</h2>
-      <p className="mt-2 max-w-2xl text-sm leading-7 text-ink/58">{copy}</p>
-    </div>
-    {children}
+const SectionBlock = ({ title, children }) => (
+  <section className="border-t border-ink/8 pt-6 first:border-t-0 first:pt-0">
+    <h2 className="font-display text-xl font-semibold tracking-[-0.02em] text-ink">{title}</h2>
+    <div className="mt-4">{children}</div>
   </section>
 );
 
@@ -96,50 +93,42 @@ const EditProfilePage = () => {
     }
   };
 
-  const pillClass = (selected) => `rounded-full border px-4 py-2.5 text-sm font-semibold transition ${
+  const pillClass = (selected) => `rounded-full border px-3.5 py-2 text-sm font-medium transition ${
     selected
       ? 'border-ink bg-ink text-linen'
-      : 'border-ink/10 bg-white/75 text-ink/62 hover:border-ink/20 hover:bg-white hover:text-ink'
+      : 'border-ink/8 bg-white/75 text-ink/60 hover:border-ink/15 hover:text-ink'
   }`;
 
   if (loading) {
     return (
-      <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
-        <div className="h-[40rem] animate-pulse rounded-[2.4rem] bg-white/75" />
+      <div className="page-shell">
+        <div className="mx-auto max-w-2xl">
+          <div className="h-[32rem] animate-pulse rounded-2xl bg-white/70" />
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
-      <div className="grid gap-10 lg:grid-cols-[300px_1fr]">
-        <aside className="self-start lg:sticky lg:top-28">
-          <div className="eyebrow">Profile settings</div>
-          <h1 className="mt-6 font-display text-5xl font-semibold leading-[0.98] tracking-[-0.045em] text-ink">
-            Refine how you show up.
-          </h1>
-          <p className="mt-5 text-base leading-8 text-ink/64">
-            Update the details that influence first impressions, fit quality, and how confidently someone decides to match with you.
-          </p>
-        </aside>
+    <div className="page-shell">
+      <div className="mx-auto max-w-2xl">
+        <h1 className="page-title">Edit profile</h1>
+        <p className="page-lead">Update the details that shape first impressions and match quality.</p>
 
-        <form onSubmit={handleSubmit} className="panel space-y-8 p-6 sm:p-8 lg:p-10">
+        <form onSubmit={handleSubmit} className="panel mt-8 space-y-6 p-5 sm:p-7">
           {error ? (
-            <div className="rounded-[1.5rem] border border-clay-300/60 bg-clay-50 px-4 py-3 text-sm text-clay-700">
+            <div className="rounded-2xl border border-clay-300/60 bg-clay-50 px-4 py-3 text-sm text-clay-700">
               {error}
             </div>
           ) : null}
           {success ? (
-            <div className="rounded-[1.5rem] border border-tide-300/60 bg-tide-50 px-4 py-3 text-sm text-tide-700">
+            <div className="rounded-2xl border border-tide-300/60 bg-tide-50 px-4 py-3 text-sm text-tide-700">
               {success}
             </div>
           ) : null}
 
-          <SectionBlock
-            title="Core identity"
-            copy="Keep the essentials current so your profile reads clearly in search, swipes, and deeper profile views."
-          >
-            <div className="grid gap-5 md:grid-cols-2">
+          <SectionBlock title="Core identity">
+            <div className="grid gap-4 md:grid-cols-2">
               <div>
                 <label className="label">Display name</label>
                 <input className="field" value={form.displayName} onChange={(e) => setField('displayName', e.target.value)} required />
@@ -150,7 +139,7 @@ const EditProfilePage = () => {
               </div>
               <div className="md:col-span-2">
                 <label className="label">Bio</label>
-                <textarea className="field min-h-[150px]" value={form.bio} onChange={(e) => setField('bio', e.target.value)} required maxLength={400} />
+                <textarea className="field min-h-[120px]" value={form.bio} onChange={(e) => setField('bio', e.target.value)} required maxLength={400} />
               </div>
               <div>
                 <label className="label">Website</label>
@@ -170,11 +159,8 @@ const EditProfilePage = () => {
 
           {isInfluencer ? (
             <>
-              <SectionBlock
-                title="Creator details"
-                copy="These are the signals brands use to understand your platform fit, size, and likely collaboration style."
-              >
-                <div className="grid gap-5 md:grid-cols-2">
+              <SectionBlock title="Creator details">
+                <div className="grid gap-4 md:grid-cols-2">
                   <div>
                     <label className="label">Handle</label>
                     <input className="field" value={form.handle} onChange={(e) => setField('handle', e.target.value)} required />
@@ -201,14 +187,11 @@ const EditProfilePage = () => {
                 </div>
               </SectionBlock>
 
-              <SectionBlock
-                title="Collaboration preferences"
-                copy="Use interests, availability, and partner history to make your fit legible before anyone even clicks like."
-              >
-                <div className="space-y-7">
+              <SectionBlock title="Collaboration preferences">
+                <div className="space-y-5">
                   <div>
                     <label className="label">Interests</label>
-                    <div className="flex flex-wrap gap-3">
+                    <div className="flex flex-wrap gap-2">
                       {INTEREST_OPTIONS.map((option) => (
                         <button type="button" key={option} className={pillClass(form.interests.includes(option))} onClick={() => toggleSelection('interests', option)}>
                           {option}
@@ -218,7 +201,7 @@ const EditProfilePage = () => {
                   </div>
                   <div>
                     <label className="label">Availability</label>
-                    <div className="flex flex-wrap gap-3">
+                    <div className="flex flex-wrap gap-2">
                       {AVAILABILITY_OPTIONS.map((option) => (
                         <button type="button" key={option} className={pillClass(form.availability === option)} onClick={() => setField('availability', option)}>
                           {option}
@@ -235,11 +218,8 @@ const EditProfilePage = () => {
             </>
           ) : (
             <>
-              <SectionBlock
-                title="Brand positioning"
-                copy="These details help creators understand the space you operate in, the audience you want, and the scale you can support."
-              >
-                <div className="grid gap-5 md:grid-cols-2">
+              <SectionBlock title="Brand positioning">
+                <div className="grid gap-4 md:grid-cols-2">
                   <div>
                     <label className="label">Brand category</label>
                     <select className="field" value={form.brandCategory} onChange={(e) => setField('brandCategory', e.target.value)} required>
@@ -273,14 +253,11 @@ const EditProfilePage = () => {
                 </div>
               </SectionBlock>
 
-              <SectionBlock
-                title="Campaign preferences"
-                copy="The more specific your interests and campaign formats are, the easier it becomes for the right creators to self-select."
-              >
-                <div className="space-y-7">
+              <SectionBlock title="Campaign preferences">
+                <div className="space-y-5">
                   <div>
                     <label className="label">Campaign interests</label>
-                    <div className="flex flex-wrap gap-3">
+                    <div className="flex flex-wrap gap-2">
                       {INTEREST_OPTIONS.map((option) => (
                         <button type="button" key={option} className={pillClass(form.campaignInterests.includes(option))} onClick={() => toggleSelection('campaignInterests', option)}>
                           {option}
@@ -290,7 +267,7 @@ const EditProfilePage = () => {
                   </div>
                   <div>
                     <label className="label">Campaign types</label>
-                    <div className="flex flex-wrap gap-3">
+                    <div className="flex flex-wrap gap-2">
                       {CAMPAIGN_TYPE_OPTIONS.map((option) => (
                         <button type="button" key={option} className={pillClass(form.campaignTypes.includes(option))} onClick={() => toggleSelection('campaignTypes', option)}>
                           {option}
@@ -303,7 +280,7 @@ const EditProfilePage = () => {
             </>
           )}
 
-          <div className="border-t border-ink/10 pt-6">
+          <div className="border-t border-ink/8 pt-5">
             <button disabled={saving} className="btn-primary">
               {saving ? 'Saving changes…' : 'Save changes'}
             </button>

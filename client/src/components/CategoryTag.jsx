@@ -8,7 +8,7 @@ const colors = [
 ];
 
 const CategoryTag = ({ label, index = 0 }) => (
-  <span className={`inline-flex items-center rounded-full border px-3 py-1.5 text-xs font-semibold ${colors[index % colors.length]}`}>
+  <span className={`inline-flex items-center rounded-full border px-2.5 py-1 text-xs font-medium ${colors[index % colors.length]}`}>
     {label}
   </span>
 );

@@ -19,46 +19,35 @@ const Navbar = () => {
   };
 
   const linkClass = ({ isActive }) =>
-    `whitespace-nowrap rounded-full px-4 py-2 text-sm font-semibold transition ${
+    `whitespace-nowrap rounded-full px-3.5 py-2 text-sm font-medium transition ${
       isActive
-        ? 'bg-ink text-linen shadow-soft'
-        : 'text-ink/58 hover:bg-ink/5 hover:text-ink'
+        ? 'bg-ink text-linen'
+        : 'text-ink/55 hover:bg-ink/5 hover:text-ink'
     }`;
 
   return (
-    <nav className="sticky top-0 z-50 px-4 pt-4">
-      <div className="mx-auto max-w-7xl rounded-[2rem] border border-ink/10 bg-white/72 px-4 py-4 shadow-soft backdrop-blur-xl sm:px-5">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex items-center justify-between gap-4">
-            <NavLink to="/feed" className="font-display text-3xl font-semibold tracking-[-0.05em] text-ink">
-              Influence<span className="text-clay-500">Match</span>
-            </NavLink>
+    <nav className="sticky top-0 z-50 border-b border-ink/8 bg-linen/80 px-5 py-3 backdrop-blur-xl sm:px-6">
+      <div className="mx-auto flex max-w-6xl items-center justify-between gap-4">
+        <NavLink to="/feed" className="font-display text-2xl font-semibold tracking-[-0.04em] text-ink">
+          Creator<span className="text-clay-500">Sync</span>
+        </NavLink>
 
-            <div className="hidden items-center gap-2 rounded-full border border-ink/10 bg-linen/70 px-3 py-1.5 text-xs font-semibold uppercase tracking-[0.24em] text-ink/46 sm:inline-flex">
-              <span className="h-2 w-2 rounded-full bg-tide-400" />
-              {user?.role}
-            </div>
+        <div className="flex min-w-0 flex-1 items-center justify-end gap-2 sm:gap-3">
+          <div className="flex items-center gap-0.5 overflow-x-auto">
+            {navItems.map((item) => (
+              <NavLink key={item.to} to={item.to} className={linkClass}>
+                {item.label}
+              </NavLink>
+            ))}
           </div>
 
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-center gap-1 overflow-x-auto pb-1 sm:pb-0">
-              {navItems.map((item) => (
-                <NavLink key={item.to} to={item.to} className={linkClass}>
-                  {item.label}
-                </NavLink>
-              ))}
-            </div>
+          <span className="hidden rounded-full border border-ink/8 bg-white/70 px-2.5 py-1 text-xs font-medium capitalize text-ink/50 lg:inline-flex">
+            {user?.role}
+          </span>
 
-            <div className="flex items-center justify-between gap-3 sm:justify-end">
-              <div className="text-right">
-                <p className="text-[11px] uppercase tracking-[0.24em] text-ink/42">Signed in as</p>
-                <p className="text-sm font-semibold capitalize text-ink/72">{user?.role}</p>
-              </div>
-              <button onClick={handleLogout} className="btn-secondary px-4 py-2.5">
-                Log out
-              </button>
-            </div>
-          </div>
+          <button onClick={handleLogout} className="btn-secondary shrink-0 px-3.5 py-2 text-sm">
+            Log out
+          </button>
         </div>
       </div>
     </nav>

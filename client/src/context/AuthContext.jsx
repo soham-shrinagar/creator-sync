@@ -1,6 +1,8 @@
 import React, { createContext, useContext, useMemo, useState } from 'react';
 
 const AuthContext = createContext(null);
+const STORAGE_KEY = 'csUser';
+const LEGACY_STORAGE_KEY = 'imUser';
 
 const parseJwt = (token) => {
   try {
@@ -12,41 +14,53 @@ const parseJwt = (token) => {
   }
 };
 
-const getInitialUser = () => {
+const readStoredUser = () => {
+  const storedRaw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_STORAGE_KEY);
+  if (!storedRaw) return null;
+
   try {
-    const stored = JSON.parse(localStorage.getItem('imUser')) || null;
+    const stored = JSON.parse(storedRaw) || null;
     if (!stored?.token) return stored;
 
     const decoded = parseJwt(stored.token);
     if (decoded?.exp && decoded.exp * 1000 < Date.now()) {
-      localStorage.removeItem('imUser');
+      localStorage.removeItem(STORAGE_KEY);
+      localStorage.removeItem(LEGACY_STORAGE_KEY);
       return null;
+    }
+
+    if (localStorage.getItem(LEGACY_STORAGE_KEY) && !localStorage.getItem(STORAGE_KEY)) {
+      localStorage.setItem(STORAGE_KEY, storedRaw);
+      localStorage.removeItem(LEGACY_STORAGE_KEY);
     }
 
     return stored;
   } catch {
-    localStorage.removeItem('imUser');
+    localStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem(LEGACY_STORAGE_KEY);
     return null;
   }
 };
 
 export const AuthProvider = ({ children }) => {
-  const [user, setUser] = useState(getInitialUser);
+  const [user, setUser] = useState(readStoredUser);
 
   const login = (userData) => {
-    localStorage.setItem('imUser', JSON.stringify(userData));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(userData));
+    localStorage.removeItem(LEGACY_STORAGE_KEY);
     setUser(userData);
   };
 
   const logout = () => {
-    localStorage.removeItem('imUser');
+    localStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem(LEGACY_STORAGE_KEY);
     setUser(null);
   };
 
   const updateUser = (updates) => {
     setUser((currentUser) => {
       const updated = { ...(currentUser || {}), ...updates };
-      localStorage.setItem('imUser', JSON.stringify(updated));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
       return updated;
     });
   };

@@ -33,39 +33,6 @@ const defaultForm = {
 
 const stepTitles = ['Essentials', 'Positioning', 'Match details'];
 
-const StepSummary = ({ currentStep, step, title }) => {
-  const active = currentStep === step;
-  const complete = step < currentStep;
-
-  return (
-    <div className="flex gap-4">
-      <div className={`flex h-10 w-10 items-center justify-center rounded-full text-sm font-semibold ${
-        complete
-          ? 'bg-ink text-linen'
-          : active
-            ? 'border border-ink bg-white text-ink'
-            : 'border border-ink/10 bg-white/60 text-ink/45'
-      }`}
-      >
-        {complete ? '✓' : step}
-      </div>
-      <div>
-        <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-ink/40">
-          {complete ? 'Complete' : active ? 'Current step' : 'Upcoming'}
-        </p>
-        <p className="mt-1 font-display text-2xl font-semibold tracking-[-0.03em] text-ink">{title}</p>
-      </div>
-    </div>
-  );
-};
-
-const SectionLead = ({ title, copy }) => (
-  <div className="border-b border-ink/10 pb-5">
-    <h2 className="font-display text-4xl font-semibold tracking-[-0.04em] text-ink">{title}</h2>
-    <p className="mt-3 max-w-2xl text-base leading-8 text-ink/62">{copy}</p>
-  </div>
-);
-
 const OnboardingPage = () => {
   const { user, updateUser } = useAuth();
   const navigate = useNavigate();
@@ -161,170 +128,138 @@ const OnboardingPage = () => {
     }
   };
 
-  const pillClass = (selected) => `rounded-full border px-4 py-2.5 text-sm font-semibold transition ${
+  const pillClass = (selected) => `rounded-full border px-3.5 py-2 text-sm font-medium transition ${
     selected
       ? 'border-ink bg-ink text-linen'
-      : 'border-ink/10 bg-white/75 text-ink/62 hover:border-ink/20 hover:bg-white hover:text-ink'
+      : 'border-ink/8 bg-white/75 text-ink/60 hover:border-ink/15 hover:text-ink'
   }`;
 
   const stepCopy = [
     {
       title: 'Set the basics',
-      copy: 'Start with the details people notice first: your name, location, biography, and the link that adds context.',
+      copy: 'Your name, location, biography, and optional website link.',
     },
     {
       title: isInfluencer ? 'Define your positioning' : 'Define your campaign lens',
       copy: isInfluencer
-        ? 'Choose the niches and collaboration style that help brands understand your space immediately.'
-        : 'Choose the category and interest signals that tell creators where your campaigns naturally belong.',
+        ? 'Choose niches and collaboration style that help brands understand your space.'
+        : 'Choose category and interest signals for your campaigns.',
     },
     {
       title: isInfluencer ? 'Add your platform proof' : 'Add your campaign details',
       copy: isInfluencer
-        ? 'Finish with platform, handle, and performance details that turn a profile into a stronger decision.'
-        : 'Finish with budget, campaign types, and live opportunities so creators can judge fit with confidence.',
+        ? 'Platform, handle, and performance details for stronger decisions.'
+        : 'Budget, campaign types, and live opportunities for creator fit.',
     },
   ];
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
-      <div className="grid gap-10 lg:grid-cols-[320px_1fr]">
-        <aside className="self-start lg:sticky lg:top-28">
-          <div className="eyebrow">Onboarding</div>
-          <h1 className="mt-6 font-display text-5xl font-semibold leading-[0.98] tracking-[-0.045em] text-ink">
-            Build your {user?.role} profile with more intent.
-          </h1>
-          <p className="mt-5 text-base leading-8 text-ink/64">
-            Three steps, one clean profile, and a better first impression once you enter the feed.
-          </p>
+    <div className="page-shell">
+      <div className="mx-auto max-w-2xl">
+        <h1 className="page-title">Set up your profile</h1>
+        <p className="page-lead">Step {step} of 3 — {stepTitles[step - 1]}</p>
 
-          <div className="mt-10 space-y-7">
-            {stepTitles.map((title, index) => (
-              <StepSummary key={title} currentStep={step} step={index + 1} title={title} />
-            ))}
+        <div className="mt-5 flex gap-2">
+          {stepTitles.map((title, index) => (
+            <div
+              key={title}
+              className={`h-1.5 flex-1 rounded-full transition ${
+                index + 1 <= step ? 'bg-clay-500' : 'bg-ink/10'
+              }`}
+              title={title}
+            />
+          ))}
+        </div>
+      </div>
+
+      <form onSubmit={handleSubmit} className="panel mx-auto mt-8 max-w-2xl p-5 sm:p-7">
+        {error ? (
+          <div className="mb-5 rounded-2xl border border-clay-300/60 bg-clay-50 px-4 py-3 text-sm text-clay-700">
+            {error}
           </div>
-        </aside>
+        ) : null}
 
-        <form onSubmit={handleSubmit} className="panel p-6 sm:p-8 lg:p-10">
-          {error ? (
-            <div className="mb-6 rounded-[1.5rem] border border-clay-300/60 bg-clay-50 px-4 py-3 text-sm text-clay-700">
-              {error}
+        <div className="border-b border-ink/8 pb-5">
+          <h2 className="font-display text-2xl font-semibold tracking-[-0.03em] text-ink">
+            {stepCopy[step - 1].title}
+          </h2>
+          <p className="mt-2 text-sm leading-6 text-ink/55">{stepCopy[step - 1].copy}</p>
+        </div>
+
+        <div className="mt-6">
+          {step === 1 ? (
+            <div className="grid gap-4 md:grid-cols-2">
+              <div>
+                <label className="label">Display name</label>
+                <input className="field" value={form.displayName} onChange={(e) => setField('displayName', e.target.value)} required />
+              </div>
+              <div>
+                <label className="label">Location</label>
+                <input className="field" value={form.location} onChange={(e) => setField('location', e.target.value)} required placeholder="City, Country" />
+              </div>
+              <div className="md:col-span-2">
+                <label className="label">Bio</label>
+                <textarea
+                  className="field min-h-[120px]"
+                  value={form.bio}
+                  onChange={(e) => setField('bio', e.target.value)}
+                  required
+                  maxLength={400}
+                  placeholder="Tell people what makes you a strong collaboration fit."
+                />
+              </div>
+              <div>
+                <label className="label">Website</label>
+                <input className="field" value={form.website} onChange={(e) => setField('website', e.target.value)} placeholder="https://example.com" />
+              </div>
+              <div>
+                <label className="label">Avatar</label>
+                <input
+                  className="field file:mr-4 file:rounded-full file:border-0 file:bg-ink file:px-4 file:py-2 file:text-linen"
+                  type="file"
+                  accept="image/*"
+                  onChange={(e) => setField('avatar', e.target.files?.[0] || null)}
+                />
+              </div>
             </div>
           ) : null}
 
-          <SectionLead title={stepCopy[step - 1].title} copy={stepCopy[step - 1].copy} />
-
-          <div className="mt-8">
-            {step === 1 ? (
-              <div className="grid gap-5 md:grid-cols-2">
+          {step === 2 ? (
+            isInfluencer ? (
+              <div className="space-y-6">
                 <div>
-                  <label className="label">Display name</label>
-                  <input className="field" value={form.displayName} onChange={(e) => setField('displayName', e.target.value)} required />
+                  <label className="label">Interests / niches</label>
+                  <div className="flex flex-wrap gap-2">
+                    {INTEREST_OPTIONS.map((option) => (
+                      <button type="button" key={option} className={pillClass(form.interests.includes(option))} onClick={() => toggleSelection('interests', option)}>
+                        {option}
+                      </button>
+                    ))}
+                  </div>
                 </div>
                 <div>
-                  <label className="label">Location</label>
-                  <input className="field" value={form.location} onChange={(e) => setField('location', e.target.value)} required placeholder="City, Country" />
-                </div>
-                <div className="md:col-span-2">
-                  <label className="label">Bio</label>
-                  <textarea
-                    className="field min-h-[150px]"
-                    value={form.bio}
-                    onChange={(e) => setField('bio', e.target.value)}
-                    required
-                    maxLength={400}
-                    placeholder="Tell people what makes you a strong collaboration fit."
-                  />
+                  <label className="label">Availability</label>
+                  <div className="flex flex-wrap gap-2">
+                    {AVAILABILITY_OPTIONS.map((option) => (
+                      <button type="button" key={option} className={pillClass(form.availability === option)} onClick={() => setField('availability', option)}>
+                        {option}
+                      </button>
+                    ))}
+                  </div>
                 </div>
                 <div>
-                  <label className="label">Website</label>
-                  <input className="field" value={form.website} onChange={(e) => setField('website', e.target.value)} placeholder="https://example.com" />
-                </div>
-                <div>
-                  <label className="label">Avatar</label>
-                  <input
-                    className="field file:mr-4 file:rounded-full file:border-0 file:bg-ink file:px-4 file:py-2 file:text-linen"
-                    type="file"
-                    accept="image/*"
-                    onChange={(e) => setField('avatar', e.target.files?.[0] || null)}
-                  />
+                  <label className="label">Past brand partners</label>
+                  <input className="field" value={form.pastBrands} onChange={(e) => setField('pastBrands', e.target.value)} placeholder="Nike, Airbnb, Red Bull" />
                 </div>
               </div>
-            ) : null}
-
-            {step === 2 ? (
-              isInfluencer ? (
-                <div className="space-y-7">
+            ) : (
+              <div className="space-y-6">
+                <div className="grid gap-4 md:grid-cols-2">
                   <div>
-                    <label className="label">Interests / niches</label>
-                    <div className="flex flex-wrap gap-3">
-                      {INTEREST_OPTIONS.map((option) => (
-                        <button type="button" key={option} className={pillClass(form.interests.includes(option))} onClick={() => toggleSelection('interests', option)}>
-                          {option}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                  <div>
-                    <label className="label">Availability</label>
-                    <div className="flex flex-wrap gap-3">
-                      {AVAILABILITY_OPTIONS.map((option) => (
-                        <button type="button" key={option} className={pillClass(form.availability === option)} onClick={() => setField('availability', option)}>
-                          {option}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                  <div>
-                    <label className="label">Past brand partners</label>
-                    <input className="field" value={form.pastBrands} onChange={(e) => setField('pastBrands', e.target.value)} placeholder="Nike, Airbnb, Red Bull" />
-                  </div>
-                </div>
-              ) : (
-                <div className="space-y-7">
-                  <div className="grid gap-5 md:grid-cols-2">
-                    <div>
-                      <label className="label">Brand category</label>
-                      <select className="field" value={form.brandCategory} onChange={(e) => setField('brandCategory', e.target.value)} required>
-                        <option value="">Select a category</option>
-                        {BRAND_CATEGORY_OPTIONS.map((option) => (
-                          <option key={option} value={option}>
-                            {option}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    <div>
-                      <label className="label">Target audience</label>
-                      <input className="field" value={form.targetAudience} onChange={(e) => setField('targetAudience', e.target.value)} required placeholder="Gen Z beauty shoppers" />
-                    </div>
-                  </div>
-                  <div>
-                    <label className="label">Campaign interest tags</label>
-                    <div className="flex flex-wrap gap-3">
-                      {INTEREST_OPTIONS.map((option) => (
-                        <button type="button" key={option} className={pillClass(form.campaignInterests.includes(option))} onClick={() => toggleSelection('campaignInterests', option)}>
-                          {option}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-              )
-            ) : null}
-
-            {step === 3 ? (
-              isInfluencer ? (
-                <div className="grid gap-5 md:grid-cols-2">
-                  <div>
-                    <label className="label">Handle</label>
-                    <input className="field" value={form.handle} onChange={(e) => setField('handle', e.target.value)} required placeholder="@yourhandle" />
-                  </div>
-                  <div>
-                    <label className="label">Primary platform</label>
-                    <select className="field" value={form.platform} onChange={(e) => setField('platform', e.target.value)} required>
-                      <option value="">Select platform</option>
-                      {PLATFORM_OPTIONS.map((option) => (
+                    <label className="label">Brand category</label>
+                    <select className="field" value={form.brandCategory} onChange={(e) => setField('brandCategory', e.target.value)} required>
+                      <option value="">Select a category</option>
+                      {BRAND_CATEGORY_OPTIONS.map((option) => (
                         <option key={option} value={option}>
                           {option}
                         </option>
@@ -332,65 +267,101 @@ const OnboardingPage = () => {
                     </select>
                   </div>
                   <div>
-                    <label className="label">Follower count</label>
-                    <input className="field" type="number" min="0" value={form.followerCount} onChange={(e) => setField('followerCount', e.target.value)} required placeholder="25000" />
-                  </div>
-                  <div>
-                    <label className="label">Engagement rate (%)</label>
-                    <input className="field" type="number" min="0" step="0.1" value={form.engagementRate} onChange={(e) => setField('engagementRate', e.target.value)} required placeholder="3.5" />
+                    <label className="label">Target audience</label>
+                    <input className="field" value={form.targetAudience} onChange={(e) => setField('targetAudience', e.target.value)} required placeholder="Gen Z beauty shoppers" />
                   </div>
                 </div>
-              ) : (
-                <div className="space-y-7">
-                  <div className="grid gap-5 md:grid-cols-2">
-                    <div>
-                      <label className="label">Budget tier</label>
-                      <select className="field" value={form.budgetTier} onChange={(e) => setField('budgetTier', e.target.value)} required>
-                        <option value="">Select budget tier</option>
-                        {BUDGET_OPTIONS.map((option) => (
-                          <option key={option} value={option}>
-                            {option}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    <div>
-                      <label className="label">Active campaigns</label>
-                      <input className="field" value={form.activeCampaigns} onChange={(e) => setField('activeCampaigns', e.target.value)} required placeholder="Summer drop, festive launch" />
-                    </div>
-                  </div>
-                  <div>
-                    <label className="label">Campaign types</label>
-                    <div className="flex flex-wrap gap-3">
-                      {CAMPAIGN_TYPE_OPTIONS.map((option) => (
-                        <button type="button" key={option} className={pillClass(form.campaignTypes.includes(option))} onClick={() => toggleSelection('campaignTypes', option)}>
-                          {option}
-                        </button>
-                      ))}
-                    </div>
+                <div>
+                  <label className="label">Campaign interest tags</label>
+                  <div className="flex flex-wrap gap-2">
+                    {INTEREST_OPTIONS.map((option) => (
+                      <button type="button" key={option} className={pillClass(form.campaignInterests.includes(option))} onClick={() => toggleSelection('campaignInterests', option)}>
+                        {option}
+                      </button>
+                    ))}
                   </div>
                 </div>
-              )
-            ) : null}
-          </div>
+              </div>
+            )
+          ) : null}
 
-          <div className="mt-10 flex flex-col gap-3 border-t border-ink/10 pt-6 sm:flex-row sm:items-center sm:justify-between">
-            <button type="button" onClick={prevStep} disabled={step === 1} className="btn-secondary disabled:cursor-not-allowed disabled:opacity-40">
-              Back
-            </button>
-
-            {step < 3 ? (
-              <button type="button" onClick={nextStep} className="btn-primary">
-                Continue
-              </button>
+          {step === 3 ? (
+            isInfluencer ? (
+              <div className="grid gap-4 md:grid-cols-2">
+                <div>
+                  <label className="label">Handle</label>
+                  <input className="field" value={form.handle} onChange={(e) => setField('handle', e.target.value)} required placeholder="@yourhandle" />
+                </div>
+                <div>
+                  <label className="label">Primary platform</label>
+                  <select className="field" value={form.platform} onChange={(e) => setField('platform', e.target.value)} required>
+                    <option value="">Select platform</option>
+                    {PLATFORM_OPTIONS.map((option) => (
+                      <option key={option} value={option}>
+                        {option}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="label">Follower count</label>
+                  <input className="field" type="number" min="0" value={form.followerCount} onChange={(e) => setField('followerCount', e.target.value)} required placeholder="25000" />
+                </div>
+                <div>
+                  <label className="label">Engagement rate (%)</label>
+                  <input className="field" type="number" min="0" step="0.1" value={form.engagementRate} onChange={(e) => setField('engagementRate', e.target.value)} required placeholder="3.5" />
+                </div>
+              </div>
             ) : (
-              <button type="submit" disabled={loading} className="btn-primary">
-                {loading ? 'Saving…' : 'Complete onboarding'}
-              </button>
-            )}
-          </div>
-        </form>
-      </div>
+              <div className="space-y-6">
+                <div className="grid gap-4 md:grid-cols-2">
+                  <div>
+                    <label className="label">Budget tier</label>
+                    <select className="field" value={form.budgetTier} onChange={(e) => setField('budgetTier', e.target.value)} required>
+                      <option value="">Select budget tier</option>
+                      {BUDGET_OPTIONS.map((option) => (
+                        <option key={option} value={option}>
+                          {option}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="label">Active campaigns</label>
+                    <input className="field" value={form.activeCampaigns} onChange={(e) => setField('activeCampaigns', e.target.value)} required placeholder="Summer drop, festive launch" />
+                  </div>
+                </div>
+                <div>
+                  <label className="label">Campaign types</label>
+                  <div className="flex flex-wrap gap-2">
+                    {CAMPAIGN_TYPE_OPTIONS.map((option) => (
+                      <button type="button" key={option} className={pillClass(form.campaignTypes.includes(option))} onClick={() => toggleSelection('campaignTypes', option)}>
+                        {option}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )
+          ) : null}
+        </div>
+
+        <div className="mt-8 flex flex-col gap-2 border-t border-ink/8 pt-5 sm:flex-row sm:items-center sm:justify-between">
+          <button type="button" onClick={prevStep} disabled={step === 1} className="btn-secondary disabled:cursor-not-allowed disabled:opacity-40">
+            Back
+          </button>
+
+          {step < 3 ? (
+            <button type="button" onClick={nextStep} className="btn-primary">
+              Continue
+            </button>
+          ) : (
+            <button type="submit" disabled={loading} className="btn-primary">
+              {loading ? 'Saving…' : 'Complete onboarding'}
+            </button>
+          )}
+        </div>
+      </form>
     </div>
   );
 };
