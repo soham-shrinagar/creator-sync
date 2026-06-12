@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import api from '../api/axios';
 import CategoryTag from '../components/CategoryTag';
 
-const BASE_URL = 'http://localhost:5000';
+const BASE_URL = 'http://localhost:5001';
 
 const MatchesPage = () => {
   const navigate = useNavigate();
@@ -30,7 +30,7 @@ const MatchesPage = () => {
     return (
       <div className="page-shell space-y-3">
         {Array.from({ length: 4 }).map((_, index) => (
-          <div key={index} className="h-24 animate-pulse rounded-2xl bg-white/70" />
+          <div key={index} className="h-24 animate-pulse rounded-lg border border-ink/10 bg-white" />
         ))}
       </div>
     );
@@ -62,14 +62,20 @@ const MatchesPage = () => {
 
   return (
     <div className="page-shell">
-      <div className="max-w-2xl">
-        <h1 className="page-title">Matches</h1>
-        <p className="page-lead">
-          {matches.length} mutual connection{matches.length === 1 ? '' : 's'}. Open a profile to review fit.
-        </p>
+      <div className="glass-panel flex flex-col gap-5 p-5 md:flex-row md:items-end md:justify-between sm:p-6">
+        <div className="max-w-2xl">
+          <div className="eyebrow">Mutual interest</div>
+          <h1 className="mt-4 page-title">Matches</h1>
+          <p className="page-lead">
+            {matches.length} mutual connection{matches.length === 1 ? '' : 's'}. Open a profile to review fit.
+          </p>
+        </div>
+        <button onClick={() => navigate('/feed')} className="btn-primary w-fit">
+          Keep discovering
+        </button>
       </div>
 
-      <div className="panel mt-8 overflow-hidden">
+      <div className="mt-8 grid gap-4 lg:grid-cols-2">
         {matches.map(({ matchId, matchedAt, profile }, index) => {
           const avatarSrc = profile.avatar
             ? `${BASE_URL}/uploads/${profile.avatar}`
@@ -80,18 +86,19 @@ const MatchesPage = () => {
             <button
               key={matchId}
               onClick={() => navigate(`/profile/${profile.user._id}`)}
-              className={`flex w-full items-center gap-4 px-5 py-4 text-left transition hover:bg-ink/[0.03] sm:px-6 ${
-                index ? 'border-t border-ink/8' : ''
-              }`}
+              className="panel group flex w-full items-center gap-4 overflow-hidden px-4 py-4 text-left transition hover:-translate-y-1 hover:border-ink/[0.18] hover:shadow-lift sm:px-5"
             >
-              <img src={avatarSrc} alt={profile.displayName} className="h-14 w-14 shrink-0 rounded-xl object-cover" />
+              <div className="relative shrink-0">
+                <span className="absolute -inset-1 rounded-xl bg-gradient-to-br from-[#ff5c35] via-[#6557ff] to-[#00b894] opacity-0 blur transition group-hover:opacity-40" />
+                <img src={avatarSrc} alt={profile.displayName} className="relative h-16 w-16 rounded-lg object-cover" />
+              </div>
 
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="font-display text-xl font-semibold tracking-[-0.02em] text-ink">
+                  <h2 className="text-xl font-extrabold tracking-[-0.02em] text-ink">
                     {profile.displayName}
                   </h2>
-                  <span className="rounded-full border border-ink/8 bg-white/70 px-2 py-0.5 text-xs capitalize text-ink/45">
+                  <span className="rounded-full border border-ink/10 bg-white px-2 py-0.5 text-xs font-bold capitalize text-ink/45">
                     {profile.role}
                   </span>
                 </div>
@@ -107,7 +114,7 @@ const MatchesPage = () => {
                 ) : null}
               </div>
 
-              <span className="hidden shrink-0 text-sm font-medium text-clay-600 sm:inline">View →</span>
+              <span className="hidden shrink-0 rounded-full bg-ink px-3 py-1.5 text-sm font-extrabold text-white transition group-hover:bg-[#6557ff] sm:inline">View</span>
             </button>
           );
         })}

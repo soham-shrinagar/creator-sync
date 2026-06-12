@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import api from '../api/axios';
 import StatCard from '../components/StatCard';
 
-const BASE_URL = 'http://localhost:5000';
+const BASE_URL = 'http://localhost:5001';
 
 const getRelativeTime = (dateString) => {
   const now = new Date();
@@ -44,7 +44,7 @@ const DashboardPage = () => {
       <div className="page-shell">
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {Array.from({ length: 4 }).map((_, index) => (
-            <div key={index} className="h-32 animate-pulse rounded-2xl bg-white/70" />
+            <div key={index} className="h-32 animate-pulse rounded-lg border border-ink/10 bg-white" />
           ))}
         </div>
       </div>
@@ -74,11 +74,17 @@ const DashboardPage = () => {
 
   return (
     <div className="page-shell">
-      <div className="max-w-2xl">
-        <h1 className="page-title">Dashboard</h1>
-        <p className="page-lead">
-          Track how interest turns into matches and where your profile is gaining traction.
-        </p>
+      <div className="glass-panel flex flex-col gap-5 p-5 md:flex-row md:items-end md:justify-between sm:p-6">
+        <div className="max-w-2xl">
+          <div className="eyebrow">Analytics</div>
+          <h1 className="mt-4 page-title">Dashboard</h1>
+          <p className="page-lead">
+            Track how interest turns into matches and where your profile is gaining traction.
+          </p>
+        </div>
+        <Link to="/feed" className="btn-primary w-fit">
+          Discover more
+        </Link>
       </div>
 
       <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -89,8 +95,11 @@ const DashboardPage = () => {
       </div>
 
       <section className="panel mt-8 overflow-hidden">
-        <div className="border-b border-ink/8 px-5 py-5 sm:px-6">
-          <h2 className="font-display text-2xl font-semibold tracking-[-0.03em] text-ink">Recent matches</h2>
+        <div className="mesh-dark flex items-center justify-between px-5 py-5 text-white sm:px-6">
+          <h2 className="text-2xl font-extrabold tracking-[-0.03em]">Recent matches</h2>
+          <span className="rounded-full bg-white/[0.12] px-3 py-1 text-xs font-bold text-white/70">
+            {stats.recentMatches?.length || 0} latest
+          </span>
         </div>
 
         {stats.recentMatches?.length ? (
@@ -104,13 +113,13 @@ const DashboardPage = () => {
                 <Link
                   key={matchId}
                   to={`/profile/${profile.user._id}`}
-                  className={`flex items-center gap-4 px-5 py-4 transition hover:bg-ink/[0.03] sm:px-6 ${
-                    index ? 'border-t border-ink/8' : ''
+                  className={`flex items-center gap-4 px-5 py-4 transition hover:bg-ink/[0.035] sm:px-6 ${
+                    index ? 'border-t border-ink/10' : ''
                   }`}
                 >
-                  <img src={avatarSrc} alt={profile.displayName} className="h-12 w-12 rounded-xl object-cover" />
+                  <img src={avatarSrc} alt={profile.displayName} className="h-12 w-12 rounded-lg object-cover" />
                   <div className="min-w-0 flex-1">
-                    <p className="truncate font-medium text-ink">{profile.displayName}</p>
+                    <p className="truncate font-bold text-ink">{profile.displayName}</p>
                     <p className="text-sm capitalize text-ink/48">{profile.role}</p>
                   </div>
                   <p className="shrink-0 text-sm text-ink/45">{getRelativeTime(matchedAt)}</p>

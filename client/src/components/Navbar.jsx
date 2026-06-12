@@ -19,21 +19,22 @@ const Navbar = () => {
   };
 
   const linkClass = ({ isActive }) =>
-    `whitespace-nowrap rounded-full px-3.5 py-2 text-sm font-medium transition ${
+    `whitespace-nowrap rounded-full px-3.5 py-2 text-sm font-bold transition ${
       isActive
-        ? 'bg-ink text-linen'
+        ? 'bg-ink text-white shadow-[0_10px_24px_rgba(20,23,31,0.16)]'
         : 'text-ink/55 hover:bg-ink/5 hover:text-ink'
     }`;
 
   return (
-    <nav className="sticky top-0 z-50 border-b border-ink/8 bg-linen/80 px-5 py-3 backdrop-blur-xl sm:px-6">
-      <div className="mx-auto flex max-w-6xl items-center justify-between gap-4">
-        <NavLink to="/feed" className="font-display text-2xl font-semibold tracking-[-0.04em] text-ink">
-          Creator<span className="text-clay-500">Sync</span>
+    <nav className="sticky top-0 z-50 border-b border-ink/10 bg-white/[0.72] px-4 py-3 backdrop-blur-xl sm:px-6">
+      <div className="mx-auto flex max-w-7xl items-center justify-between gap-4">
+        <NavLink to="/feed" className="flex items-center gap-2 text-lg font-extrabold text-ink">
+          <span className="brand-mark">CS</span>
+          CreatorSync
         </NavLink>
 
         <div className="flex min-w-0 flex-1 items-center justify-end gap-2 sm:gap-3">
-          <div className="flex items-center gap-0.5 overflow-x-auto">
+          <div className="flex items-center gap-0.5 overflow-x-auto rounded-full border border-ink/10 bg-white/[0.78] p-1 shadow-soft backdrop-blur">
             {navItems.map((item) => (
               <NavLink key={item.to} to={item.to} className={linkClass}>
                 {item.label}
@@ -41,7 +42,7 @@ const Navbar = () => {
             ))}
           </div>
 
-          <span className="hidden rounded-full border border-ink/8 bg-white/70 px-2.5 py-1 text-xs font-medium capitalize text-ink/50 lg:inline-flex">
+          <span className="hidden rounded-full border border-ink/10 bg-white px-2.5 py-1 text-xs font-bold capitalize text-ink/50 lg:inline-flex">
             {user?.role}
           </span>
 

@@ -130,7 +130,7 @@ const OnboardingPage = () => {
 
   const pillClass = (selected) => `rounded-full border px-3.5 py-2 text-sm font-medium transition ${
     selected
-      ? 'border-ink bg-ink text-linen'
+      ? 'border-ink bg-ink text-white'
       : 'border-ink/8 bg-white/75 text-ink/60 hover:border-ink/15 hover:text-ink'
   }`;
 
@@ -155,32 +155,35 @@ const OnboardingPage = () => {
 
   return (
     <div className="page-shell">
-      <div className="mx-auto max-w-2xl">
-        <h1 className="page-title">Set up your profile</h1>
-        <p className="page-lead">Step {step} of 3 — {stepTitles[step - 1]}</p>
+      <div className="mx-auto max-w-3xl">
+        <div className="glass-panel p-5 sm:p-6">
+          <div className="eyebrow">Profile studio</div>
+          <h1 className="mt-4 page-title">Set up your profile</h1>
+          <p className="page-lead">Step {step} of 3 — {stepTitles[step - 1]}</p>
 
-        <div className="mt-5 flex gap-2">
-          {stepTitles.map((title, index) => (
-            <div
-              key={title}
-              className={`h-1.5 flex-1 rounded-full transition ${
-                index + 1 <= step ? 'bg-clay-500' : 'bg-ink/10'
-              }`}
-              title={title}
-            />
-          ))}
+          <div className="mt-5 flex gap-2">
+            {stepTitles.map((title, index) => (
+              <div
+                key={title}
+                className={`h-2 flex-1 rounded-full transition ${
+                  index + 1 <= step ? 'bg-gradient-to-r from-[#ff5c35] via-[#6557ff] to-[#00b894]' : 'bg-ink/10'
+                }`}
+                title={title}
+              />
+            ))}
+          </div>
         </div>
       </div>
 
-      <form onSubmit={handleSubmit} className="panel mx-auto mt-8 max-w-2xl p-5 sm:p-7">
+      <form onSubmit={handleSubmit} className="panel mx-auto mt-8 max-w-3xl p-5 sm:p-7">
         {error ? (
-          <div className="mb-5 rounded-2xl border border-clay-300/60 bg-clay-50 px-4 py-3 text-sm text-clay-700">
+          <div className="mb-5 rounded-lg border border-[#ff7a1a]/25 bg-[#fff5ec] px-4 py-3 text-sm font-bold text-[#b64c00]">
             {error}
           </div>
         ) : null}
 
-        <div className="border-b border-ink/8 pb-5">
-          <h2 className="font-display text-2xl font-semibold tracking-[-0.03em] text-ink">
+        <div className="border-b border-ink/10 pb-5">
+          <h2 className="text-2xl font-extrabold tracking-[-0.03em] text-ink">
             {stepCopy[step - 1].title}
           </h2>
           <p className="mt-2 text-sm leading-6 text-ink/55">{stepCopy[step - 1].copy}</p>
@@ -215,7 +218,7 @@ const OnboardingPage = () => {
               <div>
                 <label className="label">Avatar</label>
                 <input
-                  className="field file:mr-4 file:rounded-full file:border-0 file:bg-ink file:px-4 file:py-2 file:text-linen"
+                  className="field file:mr-4 file:rounded-full file:border-0 file:bg-ink file:px-4 file:py-2 file:text-white"
                   type="file"
                   accept="image/*"
                   onChange={(e) => setField('avatar', e.target.files?.[0] || null)}
@@ -346,7 +349,7 @@ const OnboardingPage = () => {
           ) : null}
         </div>
 
-        <div className="mt-8 flex flex-col gap-2 border-t border-ink/8 pt-5 sm:flex-row sm:items-center sm:justify-between">
+        <div className="mt-8 flex flex-col gap-2 border-t border-ink/10 pt-5 sm:flex-row sm:items-center sm:justify-between">
           <button type="button" onClick={prevStep} disabled={step === 1} className="btn-secondary disabled:cursor-not-allowed disabled:opacity-40">
             Back
           </button>

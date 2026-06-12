@@ -2,17 +2,16 @@ import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import api from '../api/axios';
 import CategoryTag from '../components/CategoryTag';
-import MatchModal from '../components/MatchModal';
 import { useAuth } from '../context/AuthContext';
 
-const BASE_URL = 'http://localhost:5000';
+const BASE_URL = 'http://localhost:5001';
 
 const DetailGrid = ({ items }) => (
-  <div className="grid gap-4 sm:grid-cols-2">
+  <div className="grid gap-3 sm:grid-cols-2">
     {items.map((item) => (
-      <div key={item.label} className="rounded-2xl border border-ink/8 bg-white/50 px-4 py-3">
-        <p className="text-xs text-ink/45">{item.label}</p>
-        <p className="mt-1 text-sm font-medium text-ink">
+      <div key={item.label} className="rounded-lg border border-ink/10 bg-white/[0.82] px-4 py-3 shadow-soft backdrop-blur transition hover:-translate-y-0.5">
+        <p className="text-xs font-bold uppercase tracking-[0.12em] text-ink/42">{item.label}</p>
+        <p className="mt-2 text-sm font-bold text-ink">
           {item.value === 0 ? '0' : item.value || '—'}
         </p>
       </div>
@@ -28,7 +27,6 @@ const ProfilePage = () => {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [actionError, setActionError] = useState('');
-  const [matchProfile, setMatchProfile] = useState(null);
 
   const isOwnProfile = !userId;
 
@@ -53,10 +51,7 @@ const ProfilePage = () => {
   const handleSwipe = async (action) => {
     try {
       setActionError('');
-      const { data } = await api.post('/swipe', { toUserId: profile.user._id, action });
-      if (action === 'like' && data.matchCreated) {
-        setMatchProfile(profile);
-      }
+      await api.post('/swipe', { toUserId: profile.user._id, action });
       if (action === 'pass') {
         navigate('/feed');
       }
@@ -68,7 +63,7 @@ const ProfilePage = () => {
   if (loading) {
     return (
       <div className="page-shell">
-        <div className="h-[28rem] animate-pulse rounded-2xl bg-white/70" />
+        <div className="h-[28rem] animate-pulse rounded-lg border border-ink/10 bg-white" />
       </div>
     );
   }
@@ -110,34 +105,42 @@ const ProfilePage = () => {
   return (
     <div className="page-shell">
       {actionError ? (
-        <div className="mb-5 rounded-2xl border border-clay-300/60 bg-clay-50 px-4 py-3 text-sm text-clay-700">
+        <div className="mb-5 rounded-lg border border-[#ff7a1a]/25 bg-[#fff5ec] px-4 py-3 text-sm font-bold text-[#b64c00]">
           {actionError}
         </div>
       ) : null}
 
       <section className="panel overflow-hidden">
-        <div className="grid lg:grid-cols-[280px_1fr]">
-          <div className="relative min-h-[18rem] overflow-hidden lg:min-h-[22rem]">
+        <div className="grid lg:grid-cols-[340px_1fr]">
+          <div className="relative min-h-[20rem] overflow-hidden bg-ink lg:min-h-[28rem]">
             <img src={avatarSrc} alt={profile.displayName} className="h-full w-full object-cover" />
-            <div className="absolute inset-0 bg-gradient-to-t from-[#1c2320]/40 via-transparent to-transparent lg:hidden" />
+            <div className="absolute inset-0 bg-gradient-to-t from-[#11131b]/[0.72] via-[#11131b]/[0.12] to-transparent" />
+            <div className="absolute bottom-5 left-5 right-5 rounded-lg border border-white/[0.12] bg-white/[0.12] p-4 text-white backdrop-blur-xl">
+              <p className="text-xs font-extrabold uppercase tracking-[0.14em] text-white/56">
+                {profile.role === 'influencer' ? 'Creator profile' : 'Brand profile'}
+              </p>
+              <p className="mt-2 text-sm leading-6 text-white/[0.76]">
+                {profile.role === 'influencer' ? 'Audience, proof, and partnership preferences.' : 'Campaign context, audience, and collaboration needs.'}
+              </p>
+            </div>
           </div>
 
-          <div className="p-5 sm:p-7">
+          <div className="p-5 sm:p-8">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="rounded-full border border-ink/8 bg-white/70 px-2.5 py-1 text-xs capitalize text-ink/50">
+              <span className="rounded-full border border-ink/10 bg-white px-3 py-1 text-xs font-bold capitalize text-ink/50">
                 {profile.role}
               </span>
               {profile.location ? (
-                <span className="rounded-full border border-ink/8 bg-linen/80 px-2.5 py-1 text-xs text-ink/55">
+                <span className="rounded-full border border-ink/10 bg-ink/[0.035] px-3 py-1 text-xs font-bold text-ink/55">
                   {profile.location}
                 </span>
               ) : null}
             </div>
 
-            <h1 className="mt-4 font-display text-3xl font-semibold tracking-[-0.04em] text-ink sm:text-4xl">
+            <h1 className="mt-5 max-w-3xl text-4xl font-extrabold leading-none text-ink sm:text-5xl">
               {profile.displayName}
             </h1>
-            {profile.handle ? <p className="mt-2 text-base font-medium text-clay-600">{profile.handle}</p> : null}
+            {profile.handle ? <p className="mt-2 text-base font-bold text-[#4140c8]">{profile.handle}</p> : null}
             <p className="mt-4 max-w-2xl text-sm leading-7 text-ink/62">{profile.bio || 'No bio added yet.'}</p>
 
             <div className="mt-6 flex flex-wrap gap-2">
@@ -153,7 +156,7 @@ const ProfilePage = () => {
                 </Link>
               ) : canSwipe ? (
                 <>
-                  <button onClick={() => handleSwipe('pass')} className="btn-secondary border-clay-200 text-sm text-clay-700">
+                  <button onClick={() => handleSwipe('pass')} className="btn-secondary text-sm">
                     Pass
                   </button>
                   <button onClick={() => handleSwipe('like')} className="btn-primary text-sm">
@@ -161,7 +164,7 @@ const ProfilePage = () => {
                   </button>
                 </>
               ) : (
-                <span className="rounded-full border border-ink/8 bg-white/70 px-3 py-2 text-sm text-ink/50">
+                <span className="rounded-full border border-ink/10 bg-white px-3 py-2 text-sm font-bold text-ink/50">
                   View only
                 </span>
               )}
@@ -178,16 +181,20 @@ const ProfilePage = () => {
         </div>
       </section>
 
-      <section className="mt-8">
-        <h2 className="font-display text-xl font-semibold tracking-[-0.02em] text-ink">
-          {profile.role === 'influencer' ? 'Collaboration details' : 'Campaign details'}
-        </h2>
-        <div className="mt-4">
+      <section className="mt-8 grid gap-5 lg:grid-cols-[0.78fr_1.22fr]">
+        <div className="glass-panel p-5">
+          <p className="text-xs font-extrabold uppercase tracking-[0.14em] text-ink/42">Fit snapshot</p>
+          <h2 className="mt-4 text-2xl font-extrabold leading-tight text-ink">
+            {profile.role === 'influencer' ? 'Collaboration details' : 'Campaign details'}
+          </h2>
+          <p className="mt-3 text-sm leading-6 text-ink/[0.58]">
+            Review the signals that matter before a brand or creator gets your next message.
+          </p>
+        </div>
+        <div>
           <DetailGrid items={details} />
         </div>
       </section>
-
-      {matchProfile ? <MatchModal matchedProfile={matchProfile} onClose={() => setMatchProfile(null)} /> : null}
     </div>
   );
 };

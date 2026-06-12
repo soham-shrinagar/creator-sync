@@ -29,30 +29,39 @@ const LoginPage = () => {
   };
 
   return (
-    <div className="page-shell flex min-h-[calc(100vh-2rem)] items-center py-10">
-      <div className="grid w-full gap-10 lg:grid-cols-2 lg:items-center">
-        <section className="hidden max-w-md lg:block">
+    <div className="kinetic-bg page-shell flex min-h-[calc(100vh-2rem)] items-center py-10">
+      <div className="grid w-full gap-10 lg:grid-cols-[0.9fr_1fr] lg:items-center">
+        <section className="hidden max-w-lg lg:block">
           <div className="eyebrow">Welcome back</div>
-          <h1 className="mt-4 page-title">
+          <h1 className="mt-4 text-5xl font-extrabold leading-none text-ink">
             Pick up where your partnerships left off.
           </h1>
           <p className="page-lead">
             Review matches, profile views, and discovery opportunities in one place.
           </p>
+          <div className="mt-8 grid grid-cols-2 gap-3">
+            {['Campaign fit', 'Creator signals', 'Warm matches', 'Profile pulse'].map((item, index) => (
+              <div key={item} className="glass-panel p-4">
+                <span className="text-xs font-extrabold text-ink/34">0{index + 1}</span>
+                <p className="mt-5 text-sm font-extrabold text-ink">{item}</p>
+              </div>
+            ))}
+          </div>
         </section>
 
-        <section className="panel mx-auto w-full max-w-md p-6 sm:p-7 lg:max-w-none">
+        <section className="glass-panel mx-auto w-full max-w-md p-6 sm:p-7 lg:max-w-none">
           <div className="mb-6 lg:hidden">
-            <Link to="/" className="font-display text-2xl font-semibold tracking-[-0.04em] text-ink">
-              Creator<span className="text-clay-500">Sync</span>
+            <Link to="/" className="flex items-center gap-2 text-lg font-extrabold text-ink">
+              <span className="brand-mark">CS</span>
+              CreatorSync
             </Link>
           </div>
 
-          <h2 className="font-display text-2xl font-semibold tracking-[-0.03em] text-ink">Sign in</h2>
+          <h2 className="text-2xl font-extrabold tracking-[-0.03em] text-ink">Sign in</h2>
           <p className="mt-2 text-sm text-ink/55">Continue to your CreatorSync account.</p>
 
           {error ? (
-            <div className="mt-5 rounded-2xl border border-clay-300/60 bg-clay-50 px-4 py-3 text-sm text-clay-700">
+            <div className="mt-5 rounded-lg border border-[#ff7a1a]/25 bg-[#fff5ec] px-4 py-3 text-sm font-bold text-[#b64c00]">
               {error}
             </div>
           ) : null}
@@ -89,7 +98,7 @@ const LoginPage = () => {
 
           <p className="mt-5 text-center text-sm text-ink/50">
             Don&apos;t have an account?{' '}
-            <Link to="/register" className="font-semibold text-clay-600 hover:text-ink">
+            <Link to="/register" className="font-bold text-[#4140c8] hover:text-ink">
               Create one
             </Link>
           </p>

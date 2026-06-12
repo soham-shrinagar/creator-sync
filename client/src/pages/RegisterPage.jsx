@@ -4,8 +4,8 @@ import api from '../api/axios';
 import { useAuth } from '../context/AuthContext';
 
 const roles = [
-  { value: 'influencer', emoji: '✦', title: 'Influencer', desc: 'Show your voice, audience, and collaboration fit.' },
-  { value: 'brand', emoji: '◐', title: 'Brand', desc: 'Present your campaigns with clarity and intent.' },
+  { value: 'influencer', title: 'Influencer', desc: 'Show your voice, audience, and collaboration fit.' },
+  { value: 'brand', title: 'Brand', desc: 'Present your campaigns with clarity and intent.' },
 ];
 
 const RegisterPage = () => {
@@ -34,30 +34,43 @@ const RegisterPage = () => {
   };
 
   return (
-    <div className="page-shell flex min-h-[calc(100vh-2rem)] items-center py-10">
-      <div className="grid w-full gap-10 lg:grid-cols-2 lg:items-start">
-        <section className="hidden max-w-md lg:block lg:pt-6">
+    <div className="kinetic-bg page-shell flex min-h-[calc(100vh-2rem)] items-center py-10">
+      <div className="grid w-full gap-10 lg:grid-cols-[0.9fr_1fr] lg:items-start">
+        <section className="hidden max-w-lg lg:block lg:pt-6">
           <div className="eyebrow">Create account</div>
-          <h1 className="mt-4 page-title">
+          <h1 className="mt-4 text-5xl font-extrabold leading-none text-ink">
             Build a profile that stands out before your first match.
           </h1>
           <p className="page-lead">
             Join as a creator or brand, then refine the details that make partnerships click.
           </p>
+          <div className="mt-8 rounded-[1.25rem] border border-ink/10 bg-white/70 p-4 shadow-lift backdrop-blur">
+            <div className="mesh-dark rounded-lg p-5 text-white">
+              <p className="text-xs font-extrabold uppercase tracking-[0.14em] text-white/52">Profile preview</p>
+              <div className="mt-6 flex items-center gap-3">
+                <span className="h-14 w-14 rounded-lg bg-gradient-to-br from-[#ff5c35] to-[#6557ff]" />
+                <div>
+                  <p className="text-lg font-extrabold">Your collaboration card</p>
+                  <p className="text-sm text-white/[0.58]">Built from onboarding signals</p>
+                </div>
+              </div>
+            </div>
+          </div>
         </section>
 
-        <section className="panel mx-auto w-full max-w-md p-6 sm:p-7 lg:max-w-none">
+        <section className="glass-panel mx-auto w-full max-w-md p-6 sm:p-7 lg:max-w-none">
           <div className="mb-6 lg:hidden">
-            <Link to="/" className="font-display text-2xl font-semibold tracking-[-0.04em] text-ink">
-              Creator<span className="text-clay-500">Sync</span>
+            <Link to="/" className="flex items-center gap-2 text-lg font-extrabold text-ink">
+              <span className="brand-mark">CS</span>
+              CreatorSync
             </Link>
           </div>
 
-          <h2 className="font-display text-2xl font-semibold tracking-[-0.03em] text-ink">Join CreatorSync</h2>
+          <h2 className="text-2xl font-extrabold tracking-[-0.03em] text-ink">Join CreatorSync</h2>
           <p className="mt-2 text-sm text-ink/55">Set up your account and move into onboarding.</p>
 
           {error ? (
-            <div className="mt-5 rounded-2xl border border-clay-300/60 bg-clay-50 px-4 py-3 text-sm text-clay-700">
+            <div className="mt-5 rounded-lg border border-[#ff7a1a]/25 bg-[#fff5ec] px-4 py-3 text-sm font-bold text-[#b64c00]">
               {error}
             </div>
           ) : null}
@@ -101,9 +114,9 @@ const RegisterPage = () => {
                   return (
                     <label
                       key={role.value}
-                      className={`cursor-pointer rounded-2xl border px-4 py-3 transition ${
+                      className={`cursor-pointer rounded-lg border px-4 py-3 transition ${
                         active
-                          ? 'border-ink bg-ink text-linen'
+                          ? 'border-ink bg-ink text-white'
                           : 'border-ink/8 bg-white/70 text-ink hover:border-ink/15'
                       }`}
                     >
@@ -115,9 +128,8 @@ const RegisterPage = () => {
                         checked={active}
                         onChange={handleChange}
                       />
-                      <div className="text-lg">{role.emoji}</div>
-                      <div className="mt-2 font-display text-lg font-semibold">{role.title}</div>
-                      <p className={`mt-1 text-xs leading-5 ${active ? 'text-linen/75' : 'text-ink/55'}`}>{role.desc}</p>
+                      <div className="text-lg font-extrabold">{role.title}</div>
+                      <p className={`mt-1 text-xs leading-5 ${active ? 'text-white/[0.72]' : 'text-ink/55'}`}>{role.desc}</p>
                     </label>
                   );
                 })}
@@ -130,7 +142,7 @@ const RegisterPage = () => {
 
           <p className="mt-5 text-center text-sm text-ink/50">
             Already have an account?{' '}
-            <Link to="/login" className="font-semibold text-clay-600 hover:text-ink">
+            <Link to="/login" className="font-bold text-[#4140c8] hover:text-ink">
               Sign in
             </Link>
           </p>
