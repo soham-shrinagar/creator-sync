@@ -1,29 +1,12 @@
-import React, { useState } from 'react';
+import React from 'react';
 import CategoryTag from './CategoryTag';
+import { avatarUrl } from '../utils/images';
 
 const SwipeCard = ({ profile, onSwipe }) => {
-  const [animating, setAnimating] = useState(null);
-  const BASE_URL = 'http://localhost:5000';
+  const avatarSrc = avatarUrl(profile, profile.displayName);
 
-  const handleSwipe = (action) => {
-    setAnimating(action);
-    setTimeout(() => {
-      onSwipe(profile.user._id, action);
-      setAnimating(null);
-    }, 400);
-  };
-
-  const avatarSrc = profile.avatar
-    ? `${BASE_URL}/uploads/${profile.avatar}`
-    : `https://ui-avatars.com/api/?name=${encodeURIComponent(profile.displayName)}&background=4b7f75&color=fff&size=300`;
-
-  const tags = profile.role === 'influencer' ? profile.interests : profile.campaignInterests;
-
-  const animClass = animating === 'like'
-    ? 'animate-swipe-right'
-    : animating === 'pass'
-      ? 'animate-swipe-left'
-      : '';
+  const isCreator = profile.role === 'influencer' || profile.role === 'creator';
+  const tags = isCreator ? profile.interests : profile.campaignInterests;
 
   const stats = profile.role === 'influencer'
     ? [
@@ -43,62 +26,76 @@ const SwipeCard = ({ profile, onSwipe }) => {
       ];
 
   return (
-    <div className={`relative w-full max-w-[24rem] ${animClass}`}>
-      <article className="overflow-hidden rounded-[1.75rem] border border-ink/8 bg-white/85 shadow-[0_20px_50px_rgba(57,46,30,0.1)]">
-        <div className="relative h-[22rem] overflow-hidden">
+    <article className="group flex min-h-full flex-col overflow-hidden rounded-lg border border-ink/10 bg-white shadow-[0_18px_50px_rgba(8,7,11,0.08)] transition duration-300 hover:-translate-y-1 hover:border-ink/20 hover:shadow-[0_28px_80px_rgba(8,7,11,0.13)]">
+      <div className="flex min-h-full flex-1 flex-col">
+        <div className="relative aspect-[16/10] overflow-hidden border-b border-ink/10 bg-ink/[0.035]">
           <img src={avatarSrc} alt={profile.displayName} className="h-full w-full object-cover" />
-          <div className="absolute inset-0 bg-gradient-to-t from-[#171d1b] via-[#171d1b]/15 to-transparent" />
-
-          <div className="absolute left-4 right-4 top-4 flex items-center justify-between gap-2">
-            <span className="rounded-full bg-white/90 px-2.5 py-1 text-xs capitalize text-ink/60">
-              {profile.role}
-            </span>
-            {profile.location ? (
-              <span className="rounded-full bg-ink/65 px-2.5 py-1 text-xs text-linen backdrop-blur">
-                {profile.location}
-              </span>
-            ) : null}
-          </div>
-
-          <div className="absolute bottom-4 left-4 right-4">
-            <h2 className="font-display text-3xl font-semibold tracking-[-0.03em] text-white">{profile.displayName}</h2>
-            {profile.role === 'influencer' && profile.handle ? (
-              <p className="mt-1 text-sm text-white/75">{profile.handle}</p>
-            ) : null}
-          </div>
+          <div className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-[#08070b]/40 to-transparent" />
         </div>
 
-        <div className="space-y-4 px-4 py-5 sm:px-5">
-          {profile.bio ? <p className="text-sm leading-6 text-ink/65 line-clamp-3">{profile.bio}</p> : null}
+        <div className="flex min-w-0 flex-1 flex-col gap-4 p-4 sm:p-5">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div className="min-w-0">
+                <h2 className="break-words text-2xl font-extrabold leading-tight text-ink">{profile.displayName}</h2>
+                {isCreator && profile.handle ? (
+                  <p className="mt-1 break-words text-sm font-bold text-[#4140c8]">{profile.handle}</p>
+                ) : null}
+              </div>
+              <span className="shrink-0 rounded-full border border-ink/10 bg-white px-3 py-1 text-xs font-bold capitalize text-ink/55">
+                {profile.role}
+              </span>
+            </div>
+            {profile.location ? (
+              <p className="mt-2 text-sm font-bold text-ink/45">{profile.location}</p>
+            ) : null}
+          </div>
 
-          <div className="grid gap-3 border-y border-ink/8 py-3 sm:grid-cols-3">
+          <div className="min-h-[4.5rem]">
+            {profile.bio ? (
+              <p className="text-sm leading-6 text-ink/65 line-clamp-3">{profile.bio}</p>
+            ) : (
+              <p className="text-sm leading-6 text-ink/38">No bio added yet.</p>
+            )}
+          </div>
+
+          <div className="grid gap-2 border-y border-ink/10 py-3 sm:grid-cols-3">
             {stats.map((item) => (
-              <div key={item.label}>
-                <p className="text-xs text-ink/42">{item.label}</p>
-                <p className="mt-1 text-sm font-medium text-ink">{item.value}</p>
+              <div key={item.label} className="min-w-0 rounded-lg bg-ink/[0.035] px-3 py-3">
+                <p className="text-[11px] font-bold uppercase tracking-[0.11em] text-ink/38">{item.label}</p>
+                <p className="mt-1 break-words text-sm font-extrabold leading-tight text-ink sm:text-base">{item.value}</p>
               </div>
             ))}
           </div>
 
-          {tags?.length ? (
-            <div className="flex flex-wrap gap-1.5">
-              {tags.slice(0, 4).map((tag, index) => (
-                <CategoryTag key={tag} label={tag} index={index} />
-              ))}
-            </div>
-          ) : null}
+          <div className="min-h-[2.5rem]">
+            {tags?.length ? (
+              <div className="flex flex-wrap gap-1.5">
+                {tags.slice(0, 5).map((tag, index) => (
+                  <CategoryTag key={tag} label={tag} index={index} />
+                ))}
+              </div>
+            ) : (
+              <p className="text-xs font-bold uppercase tracking-[0.12em] text-ink/35">No categories yet</p>
+            )}
+          </div>
 
-          <div className="flex gap-2 pt-1">
-            <button onClick={() => handleSwipe('pass')} className="btn-secondary flex-1 border-clay-200 text-clay-700">
-              Pass
-            </button>
-            <button onClick={() => handleSwipe('like')} className="btn-primary flex-1">
-              Like
+          <div className="mt-auto flex gap-2 pt-1">
+            <button
+              onClick={() => onSwipe(profile.user._id, 'like')}
+              disabled={profile.likedByMe}
+              className={`inline-flex flex-1 items-center justify-center rounded-full px-5 py-3 text-sm font-bold transition ${
+                profile.likedByMe
+                  ? 'border border-ink/10 bg-ink/[0.05] text-ink/45'
+                  : 'bg-ink text-white hover:bg-ink/88'
+              }`}
+            >
+              {profile.likedByMe ? 'Liked' : 'Like'}
             </button>
           </div>
         </div>
-      </article>
-    </div>
+      </div>
+    </article>
   );
 };
 

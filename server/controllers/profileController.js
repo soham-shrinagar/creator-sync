@@ -34,7 +34,7 @@ const validateProfile = (profile) => {
     }
   }
 
-  if (profile.role === 'influencer') {
+  if (profile.role === 'influencer' || profile.role === 'creator') {
     for (const field of INFLUENCER_REQUIRED_FIELDS) {
       if (!String(profile[field] || '').trim()) {
         return `${field} is required`;
@@ -77,9 +77,11 @@ const validateProfile = (profile) => {
   return null;
 };
 
+const USER_PROFILE_FIELDS = 'name email role instagram_verified instagram_handle follower_count following_count media_count engagement_rate avg_like_count avg_comment_count instagram_profile_pic instagram_last_synced_at instagram_source instagram_recent_posts biography';
+
 const getMyProfile = async (req, res) => {
   try {
-    const profile = await Profile.findOne({ user: req.user._id }).populate('user', 'name email role');
+    const profile = await Profile.findOne({ user: req.user._id }).populate('user', USER_PROFILE_FIELDS);
     if (!profile) {
       return res.status(404).json({ message: 'Profile not found' });
     }
@@ -129,7 +131,7 @@ const updateMyProfile = async (req, res) => {
       { user: req.user._id },
       { $set: updates },
       { new: true, runValidators: true }
-    ).populate('user', 'name email role');
+    ).populate('user', USER_PROFILE_FIELDS);
 
     await User.findByIdAndUpdate(req.user._id, { onboardingComplete: true });
 
@@ -141,7 +143,7 @@ const updateMyProfile = async (req, res) => {
 
 const getProfileById = async (req, res) => {
   try {
-    const profile = await Profile.findOne({ user: req.params.userId }).populate('user', 'name email role');
+    const profile = await Profile.findOne({ user: req.params.userId }).populate('user', USER_PROFILE_FIELDS);
     if (!profile) {
       return res.status(404).json({ message: 'Profile not found' });
     }

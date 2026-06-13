@@ -3,6 +3,8 @@ const Match = require('../models/Match');
 const User = require('../models/User');
 const Profile = require('../models/Profile');
 
+const creatorRoles = ['influencer', 'creator'];
+
 const recordSwipe = async (req, res) => {
   const { toUserId, action } = req.body;
   const fromUserId = req.user._id;
@@ -11,8 +13,8 @@ const recordSwipe = async (req, res) => {
     return res.status(400).json({ message: 'toUserId and action are required' });
   }
 
-  if (!['like', 'pass'].includes(action)) {
-    return res.status(400).json({ message: 'Action must be like or pass' });
+  if (action !== 'like') {
+    return res.status(400).json({ message: 'Action must be like' });
   }
 
   if (fromUserId.toString() === toUserId) {
@@ -79,25 +81,30 @@ const recordSwipe = async (req, res) => {
 const getFeed = async (req, res) => {
   try {
     const currentUser = req.user;
-    const swipedByMe = await Swipe.find({ fromUser: currentUser._id }).select('toUser');
-    const swipedIds = swipedByMe.map((swipe) => swipe.toUser.toString());
-    swipedIds.push(currentUser._id.toString());
-
-    const oppositeRole = currentUser.role === 'influencer' ? 'brand' : 'influencer';
+    const oppositeRole = creatorRoles.includes(currentUser.role) ? ['brand'] : creatorRoles;
 
     const usersToShow = await User.find({
-      role: oppositeRole,
-      _id: { $nin: swipedIds },
+      role: { $in: oppositeRole },
+      _id: { $ne: currentUser._id },
       onboardingComplete: true,
     }).select('_id');
 
     const userIds = usersToShow.map((user) => user._id);
+    const likesByMe = await Swipe.find({
+      fromUser: currentUser._id,
+      toUser: { $in: userIds },
+      action: 'like',
+    }).select('toUser');
+    const likedIds = new Set(likesByMe.map((swipe) => swipe.toUser.toString()));
 
     const profiles = await Profile.find({ user: { $in: userIds } })
       .populate('user', 'name email role')
       .limit(20);
 
-    return res.json(profiles);
+    return res.json(profiles.map((profile) => ({
+      ...profile.toObject(),
+      likedByMe: likedIds.has(profile.user._id.toString()),
+    })));
   } catch (error) {
     return res.status(500).json({ message: error.message });
   }

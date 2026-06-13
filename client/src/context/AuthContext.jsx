@@ -1,4 +1,5 @@
-import React, { createContext, useContext, useMemo, useState } from 'react';
+import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import api from '../api/axios';
 
 const AuthContext = createContext(null);
 const STORAGE_KEY = 'csUser';
@@ -44,6 +45,39 @@ const readStoredUser = () => {
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(readStoredUser);
+  const [loading, setLoading] = useState(!readStoredUser());
+
+  useEffect(() => {
+    let mounted = true;
+
+    const loadSession = async () => {
+      if (user?.token) {
+        setLoading(false);
+        return;
+      }
+
+      try {
+        const { data } = await api.get('/auth/session');
+        if (mounted) {
+          setUser(data);
+        }
+      } catch {
+        if (mounted) {
+          setUser(null);
+        }
+      } finally {
+        if (mounted) {
+          setLoading(false);
+        }
+      }
+    };
+
+    loadSession();
+
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
   const login = (userData) => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(userData));
@@ -51,7 +85,13 @@ export const AuthProvider = ({ children }) => {
     setUser(userData);
   };
 
-  const logout = () => {
+  const logout = async () => {
+    try {
+      await api.post('/auth/logout');
+    } catch {
+      // Local logout should still succeed if the server session is already gone.
+    }
+
     localStorage.removeItem(STORAGE_KEY);
     localStorage.removeItem(LEGACY_STORAGE_KEY);
     setUser(null);
@@ -65,7 +105,7 @@ export const AuthProvider = ({ children }) => {
     });
   };
 
-  const value = useMemo(() => ({ user, login, logout, updateUser }), [user]);
+  const value = useMemo(() => ({ user, loading, login, logout, updateUser }), [user, loading]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 };

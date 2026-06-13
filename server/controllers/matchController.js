@@ -12,7 +12,7 @@ const getMyMatches = async (req, res) => {
     const enriched = await Promise.all(
       matches.map(async (match) => {
         const otherUserId = match.user1.toString() === userId.toString() ? match.user2 : match.user1;
-        const profile = await Profile.findOne({ user: otherUserId }).populate('user', 'name role');
+        const profile = await Profile.findOne({ user: otherUserId }).populate('user', 'name role profile_pic instagram_profile_pic');
         return {
           matchId: match._id,
           matchedAt: match.createdAt,

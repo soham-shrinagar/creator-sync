@@ -4,6 +4,10 @@ const User = require('../models/User');
 const protect = async (req, res, next) => {
   let token;
 
+  if (req.user) {
+    return next();
+  }
+
   if (req.headers.authorization && req.headers.authorization.startsWith('Bearer')) {
     try {
       token = req.headers.authorization.split(' ')[1];
@@ -26,4 +30,12 @@ const protect = async (req, res, next) => {
   }
 };
 
-module.exports = { protect };
+const requireAuth = async (req, res, next) => {
+  if (req.user) {
+    return next();
+  }
+
+  return protect(req, res, next);
+};
+
+module.exports = { protect, requireAuth };

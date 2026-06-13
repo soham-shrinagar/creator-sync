@@ -9,7 +9,7 @@ const profileSchema = new mongoose.Schema({
   }, 
   role: {
     type: String,
-    enum: ['influencer', 'brand'],
+    enum: ['influencer', 'creator', 'brand'],
     required: true,
   },
   displayName: { type: String, required: true, trim: true },

@@ -82,7 +82,7 @@ export default {
       },
       fontFamily: {
         sans: ['"Manrope"', 'sans-serif'],
-        display: ['"Fraunces"', 'serif']
+        display: ['"Manrope"', 'sans-serif']
       },
       boxShadow: {
         soft: '0 20px 70px rgba(60, 48, 26, 0.08)',

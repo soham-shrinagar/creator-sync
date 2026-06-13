@@ -15,8 +15,8 @@ const emptyForm = {
 };
 
 const SectionBlock = ({ title, children }) => (
-  <section className="border-t border-ink/8 pt-6 first:border-t-0 first:pt-0">
-    <h2 className="font-display text-xl font-semibold tracking-[-0.02em] text-ink">{title}</h2>
+  <section className="border-t border-ink/10 pt-6 first:border-t-0 first:pt-0">
+    <h2 className="text-xl font-extrabold tracking-[-0.02em] text-ink">{title}</h2>
     <div className="mt-4">{children}</div>
   </section>
 );
@@ -52,7 +52,7 @@ const EditProfilePage = () => {
     fetchProfile();
   }, []);
 
-  const isInfluencer = form.role === 'influencer';
+  const isInfluencer = form.role === 'influencer' || form.role === 'creator';
   const setField = (field, value) => setForm((current) => ({ ...current, [field]: value }));
   const toggleSelection = (field, value) => setForm((current) => ({
     ...current,
@@ -69,6 +69,7 @@ const EditProfilePage = () => {
       const payload = new FormData();
       Object.entries(form).forEach(([key, value]) => {
         if (key === 'role') return;
+        if (['followerCount', 'engagementRate'].includes(key)) return;
         if (value === null || value === '') return;
         if (Array.isArray(value)) {
           payload.append(key, JSON.stringify(value));
@@ -95,7 +96,7 @@ const EditProfilePage = () => {
 
   const pillClass = (selected) => `rounded-full border px-3.5 py-2 text-sm font-medium transition ${
     selected
-      ? 'border-ink bg-ink text-linen'
+      ? 'border-ink bg-ink text-white'
       : 'border-ink/8 bg-white/75 text-ink/60 hover:border-ink/15 hover:text-ink'
   }`;
 
@@ -103,7 +104,7 @@ const EditProfilePage = () => {
     return (
       <div className="page-shell">
         <div className="mx-auto max-w-2xl">
-          <div className="h-[32rem] animate-pulse rounded-2xl bg-white/70" />
+          <div className="h-[32rem] animate-pulse rounded-lg border border-ink/10 bg-white" />
         </div>
       </div>
     );
@@ -117,12 +118,12 @@ const EditProfilePage = () => {
 
         <form onSubmit={handleSubmit} className="panel mt-8 space-y-6 p-5 sm:p-7">
           {error ? (
-            <div className="rounded-2xl border border-clay-300/60 bg-clay-50 px-4 py-3 text-sm text-clay-700">
+            <div className="rounded-lg border border-[#ff7a1a]/25 bg-[#fff5ec] px-4 py-3 text-sm font-bold text-[#b64c00]">
               {error}
             </div>
           ) : null}
           {success ? (
-            <div className="rounded-2xl border border-tide-300/60 bg-tide-50 px-4 py-3 text-sm text-tide-700">
+            <div className="rounded-lg border border-[#00a889]/25 bg-[#effbf8] px-4 py-3 text-sm font-bold text-[#007a65]">
               {success}
             </div>
           ) : null}
@@ -148,7 +149,7 @@ const EditProfilePage = () => {
               <div>
                 <label className="label">Avatar</label>
                 <input
-                  className="field file:mr-4 file:rounded-full file:border-0 file:bg-ink file:px-4 file:py-2 file:text-linen"
+                  className="field file:mr-4 file:rounded-full file:border-0 file:bg-ink file:px-4 file:py-2 file:text-white"
                   type="file"
                   accept="image/*"
                   onChange={(e) => setField('avatar', e.target.files?.[0] || null)}
@@ -176,13 +177,8 @@ const EditProfilePage = () => {
                       ))}
                     </select>
                   </div>
-                  <div>
-                    <label className="label">Follower count</label>
-                    <input className="field" type="number" min="0" value={form.followerCount} onChange={(e) => setField('followerCount', e.target.value)} required />
-                  </div>
-                  <div>
-                    <label className="label">Engagement rate (%)</label>
-                    <input className="field" type="number" min="0" step="0.1" value={form.engagementRate} onChange={(e) => setField('engagementRate', e.target.value)} required />
+                  <div className="md:col-span-2 rounded-lg border border-ink/10 bg-ink/[0.035] px-4 py-3 text-sm font-bold text-ink/55">
+                    Follower count and engagement rate are updated from Instagram analytics on your dashboard.
                   </div>
                 </div>
               </SectionBlock>
@@ -280,7 +276,7 @@ const EditProfilePage = () => {
             </>
           )}
 
-          <div className="border-t border-ink/8 pt-5">
+          <div className="border-t border-ink/10 pt-5">
             <button disabled={saving} className="btn-primary">
               {saving ? 'Saving changes…' : 'Save changes'}
             </button>
