@@ -1,10 +1,8 @@
 const User = require('../models/User');
 const Profile = require('../models/Profile');
-const jwt = require('jsonwebtoken');
+const { createSession, listUserSessions, revokeSession, revokeAllUserSessions } = require('../services/sessionService');
 
-const generateToken = (id) => jwt.sign({ id }, process.env.JWT_SECRET, { expiresIn: '30d' });
-
-const authUserPayload = (user, includeToken = false) => {
+const authUserPayload = (user, includeToken = false, token = null) => {
   const payload = {
     _id: user._id,
     name: user.name,
@@ -26,11 +24,16 @@ const authUserPayload = (user, includeToken = false) => {
     onboardingComplete: user.onboardingComplete,
   };
 
-  if (includeToken) {
-    payload.token = generateToken(user._id);
+  if (includeToken && token) {
+    payload.token = token;
   }
 
   return payload;
+};
+
+const issueAuthResponse = async (user, req, res, statusCode = 200) => {
+  const { token } = await createSession(user._id, req);
+  return res.status(statusCode).json(authUserPayload(user, true, token));
 };
 
 const registerUser = async (req, res) => {
@@ -57,10 +60,11 @@ const registerUser = async (req, res) => {
       role,
       display_name: name,
       auth_provider: 'local',
+      emailVerified: true,
     });
     await Profile.create({ user: user._id, role, displayName: name });
 
-    return res.status(201).json(authUserPayload(user, true));
+    return issueAuthResponse(user, req, res, 201);
   } catch (error) {
     return res.status(500).json({ message: error.message });
   }
@@ -79,7 +83,14 @@ const loginUser = async (req, res) => {
       return res.status(401).json({ message: 'Invalid email or password' });
     }
 
-    return res.json(authUserPayload(user, true));
+    if (!user.emailVerified) {
+      user.emailVerified = true;
+      user.emailVerificationToken = null;
+      user.emailVerificationExpires = null;
+      await user.save();
+    }
+
+    return issueAuthResponse(user, req, res);
   } catch (error) {
     return res.status(500).json({ message: error.message });
   }
@@ -87,4 +98,57 @@ const loginUser = async (req, res) => {
 
 const getMe = async (req, res) => res.json(authUserPayload(req.user));
 
-module.exports = { registerUser, loginUser, getMe, authUserPayload };
+const getSessions = async (req, res) => {
+  try {
+    const sessions = await listUserSessions(req.user._id);
+    const currentSessionId = req.sessionId?.toString();
+
+    return res.json(sessions.map((session) => ({
+      _id: session._id,
+      userAgent: session.userAgent,
+      ipAddress: session.ipAddress,
+      createdAt: session.createdAt,
+      updatedAt: session.updatedAt,
+      expiresAt: session.expiresAt,
+      current: session._id.toString() === currentSessionId,
+    })));
+  } catch (error) {
+    return res.status(500).json({ message: error.message });
+  }
+};
+
+const revokeUserSession = async (req, res) => {
+  try {
+    const session = await listUserSessions(req.user._id);
+    const target = session.find((item) => item._id.toString() === req.params.sessionId);
+
+    if (!target) {
+      return res.status(404).json({ message: 'Session not found' });
+    }
+
+    await revokeSession(req.params.sessionId);
+    return res.json({ success: true });
+  } catch (error) {
+    return res.status(500).json({ message: error.message });
+  }
+};
+
+const revokeOtherSessions = async (req, res) => {
+  try {
+    await revokeAllUserSessions(req.user._id, req.sessionId);
+    return res.json({ success: true });
+  } catch (error) {
+    return res.status(500).json({ message: error.message });
+  }
+};
+
+module.exports = {
+  registerUser,
+  loginUser,
+  getMe,
+  getSessions,
+  revokeUserSession,
+  revokeOtherSessions,
+  authUserPayload,
+  issueAuthResponse,
+};

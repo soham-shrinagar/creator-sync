@@ -12,8 +12,25 @@ import MatchesPage from './pages/MatchesPage';
 import DashboardPage from './pages/DashboardPage';
 import MessagesPage from './pages/MessagesPage';
 import RoleSelectionPage from './pages/RoleSelectionPage';
+import SessionsPage from './pages/SessionsPage';
+import CampaignListPage from './pages/brand/CampaignListPage';
+import CampaignCreatePage from './pages/brand/CampaignCreatePage';
+import CampaignDashboardPage from './pages/brand/CampaignDashboardPage';
+import CampaignEditPage from './pages/brand/CampaignEditPage';
+import DealDiscoveryPage from './pages/creator/DealDiscoveryPage';
+import DealDetailPage from './pages/creator/DealDetailPage';
+import MyCampaignsPage from './pages/creator/MyCampaignsPage';
+import CampaignWorkspacePage from './pages/creator/CampaignWorkspacePage';
+import OAuthTokenHandler from './components/OAuthTokenHandler';
 import ProtectedRoute from './components/ProtectedRoute';
 import Navbar from './components/Navbar';
+
+const postAuthPath = (user) => {
+  if (!user.onboardingComplete) return '/onboarding';
+  return user.role === 'brand' ? '/brand/dashboard' : '/creator/dashboard';
+};
+
+const hasRole = (user, roles) => user && roles.includes(user.role);
 
 const App = () => {
   const { user, loading } = useAuth();
@@ -30,23 +47,39 @@ const App = () => {
 
   return (
     <>
+      <OAuthTokenHandler />
       {user ? <Navbar /> : null}
       <Routes>
         <Route path="/" element={<LandingPage />} />
-        <Route path="/register" element={!user ? <RegisterPage /> : <Navigate to="/feed" />} />
-        <Route path="/login" element={!user || loading ? <LoginPage /> : <Navigate to={user.role === 'brand' ? '/brand/dashboard' : '/creator/dashboard'} />} />
+        <Route
+          path="/register"
+          element={!user ? <RegisterPage /> : <Navigate to={postAuthPath(user)} replace />}
+        />
+        <Route
+          path="/login"
+          element={loading ? null : !user ? <LoginPage /> : <Navigate to={postAuthPath(user)} replace />}
+        />
         <Route path="/onboarding/role" element={<ProtectedRoute><RoleSelectionPage /></ProtectedRoute>} />
         <Route path="/onboarding" element={<ProtectedRoute><OnboardingPage /></ProtectedRoute>} />
         <Route path="/feed" element={<ProtectedRoute requireOnboarding><FeedPage /></ProtectedRoute>} />
         <Route path="/profile" element={<ProtectedRoute requireOnboarding><ProfilePage /></ProtectedRoute>} />
         <Route path="/profile/:userId" element={<ProtectedRoute requireOnboarding><ProfilePage /></ProtectedRoute>} />
         <Route path="/edit-profile" element={<ProtectedRoute requireOnboarding><EditProfilePage /></ProtectedRoute>} />
+        <Route path="/sessions" element={<ProtectedRoute requireOnboarding><SessionsPage /></ProtectedRoute>} />
         <Route path="/matches" element={<ProtectedRoute requireOnboarding><MatchesPage /></ProtectedRoute>} />
         <Route path="/messages" element={<ProtectedRoute requireOnboarding><MessagesPage /></ProtectedRoute>} />
         <Route path="/dashboard" element={<ProtectedRoute requireOnboarding><DashboardPage /></ProtectedRoute>} />
         <Route path="/brand/dashboard" element={<ProtectedRoute><DashboardPage /></ProtectedRoute>} />
         <Route path="/creator/dashboard" element={<ProtectedRoute><DashboardPage /></ProtectedRoute>} />
-        <Route path="*" element={<Navigate to="/" />} />
+        <Route path="/brand/campaigns" element={<ProtectedRoute requireOnboarding>{hasRole(user, ['brand']) ? <CampaignListPage /> : <Navigate to="/feed" replace />}</ProtectedRoute>} />
+        <Route path="/brand/campaigns/new" element={<ProtectedRoute requireOnboarding>{hasRole(user, ['brand']) ? <CampaignCreatePage /> : <Navigate to="/feed" replace />}</ProtectedRoute>} />
+        <Route path="/brand/campaigns/:id/dashboard" element={<ProtectedRoute requireOnboarding>{hasRole(user, ['brand']) ? <CampaignDashboardPage /> : <Navigate to="/feed" replace />}</ProtectedRoute>} />
+        <Route path="/brand/campaigns/:id/edit" element={<ProtectedRoute requireOnboarding>{hasRole(user, ['brand']) ? <CampaignEditPage /> : <Navigate to="/feed" replace />}</ProtectedRoute>} />
+        <Route path="/creator/deals" element={<ProtectedRoute requireOnboarding>{hasRole(user, ['creator', 'influencer']) ? <DealDiscoveryPage /> : <Navigate to="/feed" replace />}</ProtectedRoute>} />
+        <Route path="/creator/deals/:id" element={<ProtectedRoute requireOnboarding>{hasRole(user, ['creator', 'influencer']) ? <DealDetailPage /> : <Navigate to="/feed" replace />}</ProtectedRoute>} />
+        <Route path="/creator/campaigns" element={<ProtectedRoute requireOnboarding>{hasRole(user, ['creator', 'influencer']) ? <MyCampaignsPage /> : <Navigate to="/feed" replace />}</ProtectedRoute>} />
+        <Route path="/creator/campaigns/:id/workspace" element={<ProtectedRoute requireOnboarding>{hasRole(user, ['creator', 'influencer']) ? <CampaignWorkspacePage /> : <Navigate to="/feed" replace />}</ProtectedRoute>} />
+        <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </>
   );

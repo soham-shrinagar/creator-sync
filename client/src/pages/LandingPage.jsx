@@ -26,7 +26,7 @@ const LandingPage = () => {
     <div className="landing-surface min-h-screen">
       <header className="sticky top-0 z-40 border-b border-ink/10 bg-white/86 px-4 py-3 backdrop-blur-xl sm:px-6">
         <div className="mx-auto flex max-w-7xl items-center justify-between">
-          <Link to="/" className="flex items-center gap-2 text-lg font-extrabold text-ink">
+          <Link to="/" className="shrink-0">
             <BrandLogo />
           </Link>
           <div className="flex gap-2">

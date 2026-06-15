@@ -1,12 +1,33 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import api from '../api/axios';
+import ChatMessage from './ChatMessage';
 import { useAuth } from '../context/AuthContext';
-import { BASE_URL, avatarUrl } from '../utils/images';
+import { avatarUrl } from '../utils/images';
+import { getReadReceiptForUser, getUserId, isImageAttachment, isVideoAttachment } from '../utils/messenger';
 
 const getSocketUrl = (token) => {
   const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
   const host = import.meta.env.DEV ? '127.0.0.1:5001' : window.location.host;
   return `${protocol}//${host}/ws/messenger?token=${encodeURIComponent(token)}`;
+};
+
+const applyReadReceipts = (messages, receipts) => {
+  if (!receipts?.length) return messages;
+
+  return messages.map((message) => {
+    const incoming = receipts.filter((receipt) => getUserId(receipt.messageId) === getUserId(message._id));
+    if (!incoming.length) return message;
+
+    const nextReceipts = [...(message.readReceipts || [])];
+    incoming.forEach(({ readerId, readAt }) => {
+      const alreadyRecorded = nextReceipts.some((receipt) => getUserId(receipt.user) === getUserId(readerId));
+      if (!alreadyRecorded) {
+        nextReceipts.push({ user: readerId, readAt });
+      }
+    });
+
+    return { ...message, readReceipts: nextReceipts };
+  });
 };
 
 const ChatModal = ({ conversation: initialConversation, participantId, onClose, onConversationReady }) => {
@@ -15,6 +36,7 @@ const ChatModal = ({ conversation: initialConversation, participantId, onClose, 
   const [messages, setMessages] = useState([]);
   const [body, setBody] = useState('');
   const [attachment, setAttachment] = useState(null);
+  const [attachmentPreviewUrl, setAttachmentPreviewUrl] = useState('');
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [connectionState, setConnectionState] = useState('connecting');
@@ -27,11 +49,28 @@ const ChatModal = ({ conversation: initialConversation, participantId, onClose, 
 
   const profile = conversation?.profile || conversation?.otherUser || {};
   const title = profile?.displayName || conversation?.otherUser?.name || 'Conversation';
+  const otherUserId = conversation?.otherUser?._id || conversation?.profile?.userId;
 
   const groupedMessages = useMemo(() => messages.map((message) => ({
     ...message,
-    mine: (message.sender?._id || message.sender)?.toString() === user?._id?.toString(),
+    mine: getUserId(message.sender) === getUserId(user?._id),
   })), [messages, user?._id]);
+
+  useEffect(() => {
+    if (!attachment) {
+      setAttachmentPreviewUrl('');
+      return undefined;
+    }
+
+    if (!attachment.type?.startsWith('image/') && !attachment.type?.startsWith('video/')) {
+      setAttachmentPreviewUrl('');
+      return undefined;
+    }
+
+    const previewUrl = URL.createObjectURL(attachment);
+    setAttachmentPreviewUrl(previewUrl);
+    return () => URL.revokeObjectURL(previewUrl);
+  }, [attachment]);
 
   useEffect(() => {
     let cancelled = false;
@@ -90,12 +129,16 @@ const ChatModal = ({ conversation: initialConversation, participantId, onClose, 
     socket.addEventListener('message', (event) => {
       try {
         const payload = JSON.parse(event.data);
-        if (payload.type === 'message' && payload.conversationId?.toString() === conversation._id?.toString()) {
+        if (payload.type === 'message' && getUserId(payload.conversationId) === getUserId(conversation._id)) {
           setMessages((current) => (
             current.some((message) => message._id === payload.message._id)
               ? current
               : [...current, payload.message]
           ));
+        }
+
+        if (payload.type === 'read_receipt' && getUserId(payload.conversationId) === getUserId(conversation._id)) {
+          setMessages((current) => applyReadReceipts(current, payload.receipts));
         }
 
         if (payload.type === 'error') {
@@ -110,6 +153,32 @@ const ChatModal = ({ conversation: initialConversation, participantId, onClose, 
       socket.close();
     };
   }, [conversation?._id, user?.token]);
+
+  useEffect(() => {
+    if (!conversation?._id || loading) return undefined;
+
+    const hasUnreadFromOther = messages.some((message) => {
+      const mine = getUserId(message.sender) === getUserId(user?._id);
+      return !mine && !getReadReceiptForUser(message, user?._id);
+    });
+
+    if (!hasUnreadFromOther) return undefined;
+
+    const markRead = async () => {
+      try {
+        if (socketRef.current?.readyState === WebSocket.OPEN) {
+          socketRef.current.send(JSON.stringify({ type: 'read', conversationId: conversation._id }));
+          return;
+        }
+        const { data } = await api.post(`/messenger/conversations/${conversation._id}/read`);
+        setMessages((current) => applyReadReceipts(current, data.receipts));
+      } catch {
+        // Ignore read receipt failures so chat stays usable.
+      }
+    };
+
+    markRead();
+  }, [messages, conversation?._id, loading, user?._id]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -218,29 +287,12 @@ const ChatModal = ({ conversation: initialConversation, participantId, onClose, 
           ) : messages.length ? (
             <div className="space-y-3">
               {groupedMessages.map((message) => (
-                <div key={message._id} className={`flex ${message.mine ? 'justify-end' : 'justify-start'}`}>
-                  <div className={`max-w-[78%] rounded-lg px-3 py-2 ${
-                    message.mine ? 'bg-ink text-white' : 'border border-ink/10 bg-ink/[0.035] text-ink'
-                  }`}
-                  >
-                    {message.body ? <p className="whitespace-pre-wrap break-words text-sm leading-6">{message.body}</p> : null}
-                    {message.attachment?.url ? (
-                      <a
-                        href={`${BASE_URL}${message.attachment.url}`}
-                        target="_blank"
-                        rel="noreferrer"
-                        className={`mt-2 block rounded-md border px-3 py-2 text-xs font-bold ${
-                          message.mine ? 'border-white/20 bg-white/10 text-white' : 'border-ink/10 bg-white text-ink'
-                        }`}
-                      >
-                        {message.attachment.originalName || 'Attachment'}
-                      </a>
-                    ) : null}
-                    <p className={`mt-1 text-[10px] font-bold ${message.mine ? 'text-white/45' : 'text-ink/36'}`}>
-                      {new Date(message.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                    </p>
-                  </div>
-                </div>
+                <ChatMessage
+                  key={message._id}
+                  message={message}
+                  mine={message.mine}
+                  otherUserId={otherUserId}
+                />
               ))}
               <div ref={bottomRef} />
             </div>
@@ -267,6 +319,7 @@ const ChatModal = ({ conversation: initialConversation, participantId, onClose, 
             File
             <input
               type="file"
+              accept="image/*,video/*,.pdf,.doc,.docx"
               className="hidden"
               onChange={(event) => setAttachment(event.target.files?.[0] || null)}
               disabled={loading}
@@ -284,9 +337,21 @@ const ChatModal = ({ conversation: initialConversation, participantId, onClose, 
             {sending ? 'Sending' : 'Send'}
           </button>
           {attachment ? (
-            <div className="sm:col-span-3 flex items-center justify-between rounded-lg bg-ink/[0.035] px-3 py-2 text-xs font-bold text-ink/55">
-              <span className="truncate">{attachment.name}</span>
-              <button type="button" onClick={() => setAttachment(null)} className="text-ink">Remove</button>
+            <div className="sm:col-span-3 rounded-lg border border-ink/10 bg-ink/[0.035] p-3">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0 flex-1">
+                  {attachmentPreviewUrl && isImageAttachment({ mimetype: attachment.type }) ? (
+                    <img src={attachmentPreviewUrl} alt={attachment.name} className="mb-2 max-h-28 rounded-md object-cover" />
+                  ) : null}
+                  {attachmentPreviewUrl && isVideoAttachment({ mimetype: attachment.type }) ? (
+                    <video src={attachmentPreviewUrl} className="mb-2 max-h-28 rounded-md object-cover" muted />
+                  ) : null}
+                  <span className="block truncate text-xs font-bold text-ink/55">{attachment.name}</span>
+                </div>
+                <button type="button" onClick={() => setAttachment(null)} className="text-xs font-bold text-ink">
+                  Remove
+                </button>
+              </div>
             </div>
           ) : null}
         </form>

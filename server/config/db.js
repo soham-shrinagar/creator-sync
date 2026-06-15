@@ -1,16 +1,5 @@
 const mongoose = require('mongoose');
-const dns = require('dns');
-
-const configureMongoDns = () => {
-  const dnsServers = process.env.MONGO_DNS_SERVERS
-    ?.split(',')
-    .map((server) => server.trim())
-    .filter(Boolean);
-
-  if (dnsServers?.length) {
-    dns.setServers(dnsServers);
-  }
-};
+const { configureMongoDns } = require('./mongoDns');
 
 const getMongoHelpMessage = (errorMessage) => {
   if (/bad auth|authentication failed/i.test(errorMessage)) {
@@ -36,7 +25,7 @@ const connectDB = async () => {
     process.exit(1);
   }
 
-  configureMongoDns();
+  await configureMongoDns(mongoUri);
 
   try {
     const conn = await mongoose.connect(mongoUri);

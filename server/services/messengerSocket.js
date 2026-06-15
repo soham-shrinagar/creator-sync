@@ -2,9 +2,12 @@ const jwt = require('jsonwebtoken');
 const { WebSocket, WebSocketServer } = require('ws');
 const Conversation = require('../models/Conversation');
 const Message = require('../models/Message');
+const Session = require('../models/Session');
 const User = require('../models/User');
+const { markMessagesAsRead } = require('./messengerService');
 
 const onlineUsers = new Map();
+let notifyParticipants = () => {};
 
 const parseToken = (request) => {
   const url = new URL(request.url, 'http://localhost');
@@ -26,20 +29,68 @@ const broadcastToParticipants = (conversation, payload) => {
   });
 };
 
+const notifyUser = (userId, payload) => {
+  const sockets = onlineUsers.get(userId.toString());
+  if (!sockets) return;
+  sockets.forEach((socket) => sendJson(socket, payload));
+};
+
 const verifySocketUser = async (request) => {
   const token = parseToken(request);
   if (!token) return null;
 
   try {
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    return User.findById(decoded.id).select('-password');
+    const userId = decoded.id || decoded.userId;
+    const sessionId = decoded.sid;
+    const sessionFilter = {
+      user: userId,
+      revokedAt: null,
+      expiresAt: { $gt: new Date() },
+    };
+    if (sessionId) {
+      sessionFilter._id = sessionId;
+    }
+    const session = await Session.findOne(sessionFilter);
+    if (!session) return null;
+    return User.findById(userId).select('-password');
   } catch {
     return null;
   }
 };
 
+const revalidateOnlineSessions = async () => {
+  await Promise.all(Array.from(onlineUsers.entries()).map(async ([userId, sockets]) => {
+    const session = await Session.findOne({
+      user: userId,
+      revokedAt: null,
+      expiresAt: { $gt: new Date() },
+    });
+    if (session) return;
+
+    sockets.forEach((socket) => {
+      socket.close(4401, 'Session revoked');
+    });
+    onlineUsers.delete(userId);
+  }));
+};
+
+const emitReadReceipts = async (conversation, readerId) => {
+  const receipts = await markMessagesAsRead(conversation._id, readerId);
+  if (!receipts.length) return receipts;
+
+  notifyParticipants(conversation, {
+    type: 'read_receipt',
+    conversationId: conversation._id,
+    receipts,
+  });
+
+  return receipts;
+};
+
 const initMessengerSocket = (server) => {
   const wss = new WebSocketServer({ server, path: '/ws/messenger' });
+  notifyParticipants = broadcastToParticipants;
 
   wss.on('connection', async (socket, request) => {
     const user = await verifySocketUser(request);
@@ -63,6 +114,21 @@ const initMessengerSocket = (server) => {
 
         if (payload.type === 'ping') {
           sendJson(socket, { type: 'pong' });
+          return;
+        }
+
+        if (payload.type === 'read') {
+          const conversation = await Conversation.findOne({
+            _id: payload.conversationId,
+            participants: user._id,
+          });
+
+          if (!conversation) {
+            sendJson(socket, { type: 'error', message: 'Conversation not found' });
+            return;
+          }
+
+          await emitReadReceipts(conversation, user._id);
           return;
         }
 
@@ -91,6 +157,7 @@ const initMessengerSocket = (server) => {
           conversation: conversation._id,
           sender: user._id,
           body,
+          readReceipts: [{ user: user._id, readAt: new Date() }],
           readBy: [user._id],
         });
 
@@ -120,7 +187,17 @@ const initMessengerSocket = (server) => {
     });
   });
 
+  const interval = setInterval(() => {
+    revalidateOnlineSessions().catch(() => {});
+  }, 5 * 60 * 1000);
+  wss.on('close', () => clearInterval(interval));
+
   return wss;
 };
 
-module.exports = { initMessengerSocket };
+module.exports = {
+  initMessengerSocket,
+  notifyParticipants: (conversation, payload) => notifyParticipants(conversation, payload),
+  notifyUser,
+  emitReadReceipts,
+};

@@ -25,6 +25,16 @@ const messageSchema = new mongoose.Schema({
     size: { type: Number, default: 0 },
     url: { type: String, default: '' },
   },
+  readReceipts: [{
+    user: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+    },
+    readAt: {
+      type: Date,
+      default: Date.now,
+    },
+  }],
   readBy: [{
     type: mongoose.Schema.Types.ObjectId,
     ref: 'User',

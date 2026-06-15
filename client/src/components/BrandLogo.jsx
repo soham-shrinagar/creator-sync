@@ -1,14 +1,17 @@
 import React from 'react';
 
 const BrandLogo = ({ compact = false, className = '' }) => (
-  <div className={`flex items-center gap-2.5 ${className}`}>
+  <div className={`inline-flex items-center gap-3 ${className}`}>
     <img
       src="/creatorsync-logo.png"
-      alt="CreatorSync"
-      className="h-9 w-9 rounded-lg object-cover shadow-[0_8px_20px_rgba(8,7,11,0.12)]"
+      alt=""
+      aria-hidden="true"
+      className="h-10 w-10 shrink-0 rounded-[0.5rem] object-contain"
     />
     {!compact ? (
-      <span className="text-lg font-extrabold tracking-[-0.03em] text-ink">CreatorSync</span>
+      <span className="text-[1.375rem] font-extrabold leading-none tracking-[-0.03em] text-ink">
+        CreatorSync
+      </span>
     ) : null}
   </div>
 );

@@ -49,7 +49,7 @@ const RegisterPage = () => {
 
         <section className="panel mx-auto w-full max-w-md p-6 sm:p-7 lg:max-w-none">
           <div className="mb-6 lg:hidden">
-            <Link to="/" className="flex items-center gap-2 text-lg font-extrabold text-ink">
+            <Link to="/" className="shrink-0">
               <BrandLogo />
             </Link>
           </div>

@@ -31,6 +31,12 @@ const userSchema = new mongoose.Schema({
     enum: ['google', 'instagram', 'local'],
     default: 'local',
   },
+  emailVerified: {
+    type: Boolean,
+    default: false,
+  },
+  emailVerificationToken: { type: String, default: null },
+  emailVerificationExpires: { type: Date, default: null },
   instagram_access_token: { type: String, default: '' },
   instagram_verified: { type: Boolean, default: false },
   instagram_last_synced_at: { type: Date },

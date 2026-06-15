@@ -3,6 +3,8 @@ const Match = require('../models/Match');
 const Message = require('../models/Message');
 const Profile = require('../models/Profile');
 const User = require('../models/User');
+const { markMessagesAsRead, unreadMessageFilter } = require('../services/messengerService');
+const { emitReadReceipts, notifyParticipants } = require('../services/messengerSocket');
 
 const creatorRoles = ['influencer', 'creator'];
 
@@ -31,11 +33,7 @@ const serializeProfile = (profile) => {
 const enrichConversation = async (conversation, userId) => {
   const otherUser = getOtherParticipant(conversation, userId);
   const otherProfile = otherUser ? await Profile.findOne({ user: otherUser._id }) : null;
-  const unreadCount = await Message.countDocuments({
-    conversation: conversation._id,
-    sender: { $ne: userId },
-    readBy: { $ne: userId },
-  });
+  const unreadCount = await Message.countDocuments(unreadMessageFilter(conversation._id, userId));
 
   return {
     _id: conversation._id,
@@ -151,10 +149,14 @@ const getMessages = async (req, res) => {
       return res.status(404).json({ message: 'Conversation not found' });
     }
 
-    await Message.updateMany(
-      { conversation: conversation._id, readBy: { $ne: req.user._id } },
-      { $addToSet: { readBy: req.user._id } }
-    );
+    const receipts = await markMessagesAsRead(conversation._id, req.user._id);
+    if (receipts.length) {
+      notifyParticipants(conversation, {
+        type: 'read_receipt',
+        conversationId: conversation._id,
+        receipts,
+      });
+    }
 
     const messages = await Message.find({ conversation: conversation._id })
       .populate('sender', 'name role')
@@ -162,6 +164,24 @@ const getMessages = async (req, res) => {
       .limit(100);
 
     return res.json(messages);
+  } catch (error) {
+    return res.status(500).json({ message: error.message });
+  }
+};
+
+const markConversationRead = async (req, res) => {
+  try {
+    const conversation = await Conversation.findOne({
+      _id: req.params.conversationId,
+      participants: req.user._id,
+    });
+
+    if (!conversation) {
+      return res.status(404).json({ message: 'Conversation not found' });
+    }
+
+    const receipts = await emitReadReceipts(conversation, req.user._id);
+    return res.json({ receipts });
   } catch (error) {
     return res.status(500).json({ message: error.message });
   }
@@ -194,6 +214,7 @@ const sendMessage = async (req, res) => {
         size: req.file.size,
         url: `/uploads/${req.file.filename}`,
       } : undefined,
+      readReceipts: [{ user: req.user._id, readAt: new Date() }],
       readBy: [req.user._id],
     });
 
@@ -202,6 +223,11 @@ const sendMessage = async (req, res) => {
     await conversation.save();
 
     const populated = await message.populate('sender', 'name role');
+    notifyParticipants(conversation, {
+      type: 'message',
+      conversationId: conversation._id,
+      message: populated,
+    });
     return res.status(201).json(populated);
   } catch (error) {
     return res.status(500).json({ message: error.message });
@@ -212,5 +238,6 @@ module.exports = {
   createConversation,
   getConversations,
   getMessages,
+  markConversationRead,
   sendMessage,
 };

@@ -14,6 +14,8 @@ const emptyForm = {
   brandCategory: '', targetAudience: '', campaignInterests: [], budgetTier: '', campaignTypes: [], activeCampaigns: '', role: 'influencer',
 };
 
+const READONLY_PROFILE_FIELDS = new Set(['user', '_id', 'createdAt', 'updatedAt', '__v']);
+
 const SectionBlock = ({ title, children }) => (
   <section className="border-t border-ink/10 pt-6 first:border-t-0 first:pt-0">
     <h2 className="text-xl font-extrabold tracking-[-0.02em] text-ink">{title}</h2>
@@ -32,9 +34,12 @@ const EditProfilePage = () => {
     const fetchProfile = async () => {
       try {
         const { data } = await api.get('/profile/me');
+        const profileFields = Object.fromEntries(
+          Object.entries(data).filter(([key]) => !READONLY_PROFILE_FIELDS.has(key))
+        );
         setForm({
           ...emptyForm,
-          ...data,
+          ...profileFields,
           pastBrands: data.pastBrands?.join(', ') || '',
           activeCampaigns: data.activeCampaigns?.join(', ') || '',
           followerCount: data.followerCount ?? '',
@@ -68,7 +73,7 @@ const EditProfilePage = () => {
     try {
       const payload = new FormData();
       Object.entries(form).forEach(([key, value]) => {
-        if (key === 'role') return;
+        if (key === 'role' || READONLY_PROFILE_FIELDS.has(key)) return;
         if (['followerCount', 'engagementRate'].includes(key)) return;
         if (value === null || value === '') return;
         if (Array.isArray(value)) {

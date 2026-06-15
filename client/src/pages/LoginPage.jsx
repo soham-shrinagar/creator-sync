@@ -45,7 +45,7 @@ const LoginPage = () => {
 
         <section className="panel mx-auto w-full max-w-md overflow-hidden p-6 sm:p-7 lg:max-w-none">
           <div className="mb-6 lg:hidden">
-            <Link to="/" className="flex items-center gap-2 text-lg font-extrabold text-ink">
+            <Link to="/" className="shrink-0">
               <BrandLogo />
             </Link>
           </div>
@@ -69,12 +69,9 @@ const LoginPage = () => {
                 </button>
               ))}
             </div>
-            <div className="mt-3 grid gap-2 sm:grid-cols-2">
+            <div className="mt-3">
               <a href={`/auth/google?role=${oauthRole}`} className="btn-secondary w-full justify-center py-3 text-center">
                 Continue with Google
-              </a>
-              <a href={`/auth/instagram?role=${oauthRole}`} className="btn-secondary w-full justify-center py-3 text-center">
-                Continue with Instagram
               </a>
             </div>
           </div>

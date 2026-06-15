@@ -364,9 +364,11 @@ const ProfilePage = () => {
               ) : null}
 
               {isOwnProfile ? (
-                <Link to="/edit-profile" className="btn-primary text-sm">
-                  Edit profile
-                </Link>
+                <>
+                  <Link to="/edit-profile" className="btn-primary text-sm">
+                    Edit profile
+                  </Link>
+                </>
               ) : canSwipe ? (
                 <>
                   {canStartChat ? (

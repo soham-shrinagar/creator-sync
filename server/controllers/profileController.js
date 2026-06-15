@@ -91,9 +91,14 @@ const getMyProfile = async (req, res) => {
   }
 };
 
+const PROTECTED_PROFILE_FIELDS = ['user', '_id', 'role', 'createdAt', 'updatedAt', '__v'];
+
 const updateMyProfile = async (req, res) => {
   try {
     const updates = { ...req.body };
+    PROTECTED_PROFILE_FIELDS.forEach((field) => {
+      delete updates[field];
+    });
     const existingProfile = await Profile.findOne({ user: req.user._id });
 
     if (!existingProfile) {

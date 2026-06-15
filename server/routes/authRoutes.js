@@ -1,7 +1,15 @@
 const express = require('express');
 const passport = require('passport');
-const { registerUser, loginUser, getMe } = require('../controllers/authController');
-const { protect, requireAuth } = require('../middleware/authMiddleware');
+const {
+  registerUser,
+  loginUser,
+  getMe,
+  getSessions,
+  revokeUserSession,
+  revokeOtherSessions,
+} = require('../controllers/authController');
+const { protect, requireAuth, attachUserFromToken } = require('../middleware/authMiddleware');
+const { revokeSession } = require('../services/sessionService');
 
 const router = express.Router();
 
@@ -35,6 +43,9 @@ router.post('/register', registerUser);
 router.post('/login', loginUser);
 router.get('/me', protect, getMe);
 router.get('/session', requireAuth, getMe);
+router.get('/sessions', protect, getSessions);
+router.delete('/sessions/:sessionId', protect, revokeUserSession);
+router.post('/sessions/revoke-others', protect, revokeOtherSessions);
 
 router.get('/google', requireStrategy('google'), saveIntendedRole, passport.authenticate('google', {
   scope: ['profile', 'email'],
@@ -42,16 +53,17 @@ router.get('/google', requireStrategy('google'), saveIntendedRole, passport.auth
 
 router.get('/google/callback', requireStrategy('google'), passport.authenticate('google', {
   failureRedirect: clientPath('/login'),
-}), (req, res) => {
-  return res.redirect(dashboardPath(req.user.role));
-});
-
-router.get('/instagram', requireStrategy('instagram'), saveIntendedRole, passport.authenticate('instagram'));
-
-router.get('/instagram/callback', requireStrategy('instagram'), passport.authenticate('instagram', {
-  failureRedirect: clientPath('/login'),
-}), (req, res) => {
-  return res.redirect(dashboardPath(req.user.role));
+}), async (req, res) => {
+  try {
+    const { createSession } = require('../services/sessionService');
+    const { token } = await createSession(req.user._id, req);
+    const redirectPath = req.user.onboardingComplete
+      ? dashboardPath(req.user.role)
+      : clientPath('/onboarding/role');
+    return res.redirect(`${redirectPath}?token=${encodeURIComponent(token)}`);
+  } catch (error) {
+    return res.redirect(clientPath('/login'));
+  }
 });
 
 router.get('/logout', (req, res) => {
@@ -63,7 +75,19 @@ router.get('/logout', (req, res) => {
   });
 });
 
-router.post('/logout', (req, res) => {
+router.post('/logout', async (req, res) => {
+  if (req.headers.authorization?.startsWith('Bearer')) {
+    try {
+      const token = req.headers.authorization.split(' ')[1];
+      const result = await attachUserFromToken(token);
+      if (result?.sessionId) {
+        await revokeSession(result.sessionId);
+      }
+    } catch {
+      // Ignore invalid tokens during logout.
+    }
+  }
+
   req.logout(() => {
     req.session.destroy(() => {
       res.clearCookie('connect.sid');

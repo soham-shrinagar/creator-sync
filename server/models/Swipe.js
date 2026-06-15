@@ -13,7 +13,7 @@ const swipeSchema = new mongoose.Schema({
   },
   action: {
     type: String,
-    enum: ['like', 'pass'],
+    enum: ['like'],
     required: true,
   },
 }, {
