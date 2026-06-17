@@ -1,6 +1,5 @@
 const express = require('express');
 const multer = require('multer');
-const path = require('path');
 const {
   createConversation,
   getConversations,
@@ -11,14 +10,7 @@ const {
 const { protect } = require('../middleware/authMiddleware');
 
 const router = express.Router();
-const storage = multer.diskStorage({
-  destination: (req, file, cb) => cb(null, path.join(__dirname, '..', 'uploads')),
-  filename: (req, file, cb) => {
-    const safeName = file.originalname.replace(/[^a-z0-9._-]/gi, '-').toLowerCase();
-    cb(null, `${Date.now()}-${Math.round(Math.random() * 1e9)}-${safeName}`);
-  },
-});
-const upload = multer({ storage, limits: { fileSize: 10 * 1024 * 1024 } });
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
 
 router.get('/conversations', protect, getConversations);
 router.post('/conversations', protect, createConversation);

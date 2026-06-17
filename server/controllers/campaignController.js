@@ -4,7 +4,11 @@ const CampaignPost = require('../models/CampaignPost');
 const Profile = require('../models/Profile');
 const User = require('../models/User');
 const { createNotification } = require('../services/notificationService');
-const { updateCampaignStats, verifyInstagramPost } = require('../services/campaignInstagramService');
+const { updateCampaignStats } = require('../services/campaignInstagramService');
+const recommendationService = require('../services/recommendationService');
+const { uploadFile } = require('../services/storageService');
+const cache = require('../services/cacheService');
+const { analyticsQueue, instagramQueue, addJob } = require('../config/queues');
 
 const creatorRoles = ['creator', 'influencer'];
 const isBrand = (user) => user?.role === 'brand';
@@ -30,6 +34,19 @@ const calculateTotalAmount = (campaign, agreedRates = {}) => {
 };
 
 const getBrandCampaign = async (campaignId, userId) => Campaign.findOne({ _id: campaignId, brand: userId });
+const invalidateCampaignCaches = async (campaignId, brandId, creatorId = '*') => {
+  await Promise.all([
+    cache.delPattern(`campaign:${campaignId}:*`),
+    cache.delPattern(`campaigns:brand:${brandId || '*'}:*`),
+    cache.delPattern(`campaigns:creator:${creatorId}:*`),
+    cache.delPattern('campaigns:discover:*'),
+    cache.delPattern('recommendations:*'),
+  ]);
+};
+
+const queueCampaignStats = async (campaignId, brandId) => (
+  addJob(analyticsQueue, 'campaign-stats', { campaignId: campaignId.toString(), brandId: brandId?.toString?.() || '' })
+);
 
 const creatorSnapshot = async (creatorId) => {
   const [user, profile] = await Promise.all([
@@ -62,7 +79,8 @@ const createCampaign = async (req, res) => {
       brand: req.user._id,
       status: req.body.status || 'draft',
     });
-    await updateCampaignStats(campaign._id);
+    await queueCampaignStats(campaign._id, campaign.brand);
+    await invalidateCampaignCaches(campaign._id, campaign.brand);
     return res.status(201).json(campaign);
   } catch (error) {
     return res.status(500).json({ message: error.message });
@@ -81,7 +99,8 @@ const updateCampaign = async (req, res) => {
     Object.assign(campaign, req.body);
     campaign.brand = req.user._id;
     await campaign.save();
-    await updateCampaignStats(campaign._id);
+    await queueCampaignStats(campaign._id, campaign.brand);
+    await invalidateCampaignCaches(campaign._id, campaign.brand);
     return res.json(campaign);
   } catch (error) {
     return res.status(500).json({ message: error.message });
@@ -102,6 +121,13 @@ const updateCampaignStatus = async (req, res) => {
 
     campaign.status = req.body.status;
     await campaign.save();
+    if (req.body.status === 'completed') {
+      const acceptedCreators = await CampaignApplication.find({ campaign: campaign._id, status: 'accepted' }).select('creator');
+      acceptedCreators.forEach((application) => {
+        recommendationService.trackEvent(req.user._id, application.creator, 'User', 'complete').catch(() => {});
+      });
+    }
+    await invalidateCampaignCaches(campaign._id, campaign.brand);
     return res.json(campaign);
   } catch (error) {
     return res.status(500).json({ message: error.message });
@@ -115,6 +141,7 @@ const deleteCampaign = async (req, res) => {
     if (!campaign) return res.status(404).json({ message: 'Campaign not found' });
     if (campaign.status !== 'draft') return res.status(400).json({ message: 'Only draft campaigns can be deleted' });
     await Campaign.deleteOne({ _id: campaign._id });
+    await invalidateCampaignCaches(campaign._id, campaign.brand);
     return res.json({ success: true });
   } catch (error) {
     return res.status(500).json({ message: error.message });
@@ -124,13 +151,18 @@ const deleteCampaign = async (req, res) => {
 const listBrandCampaigns = async (req, res) => {
   try {
     if (!isBrand(req.user)) return res.status(403).json({ message: 'Brand access required' });
+    const cacheKey = `campaigns:brand:${req.user._id}:${req.query.status || 'all'}`;
+    const cached = await cache.get(cacheKey);
+    if (cached) return res.json(cached);
     const filter = { brand: req.user._id };
     if (req.query.status) filter.status = req.query.status;
     const campaigns = await Campaign.find(filter).sort({ createdAt: -1 });
-    return res.json(campaigns.map((campaign) => ({
+    const payload = campaigns.map((campaign) => ({
       ...campaign.toObject(),
       totalPostsNeeded: totalNeededPosts(campaign),
-    })));
+    }));
+    await cache.set(cacheKey, payload, 60);
+    return res.json(payload);
   } catch (error) {
     return res.status(500).json({ message: error.message });
   }
@@ -139,6 +171,9 @@ const listBrandCampaigns = async (req, res) => {
 const getCampaignDashboard = async (req, res) => {
   try {
     if (!isBrand(req.user)) return res.status(403).json({ message: 'Brand access required' });
+    const cacheKey = `campaign:${req.params.id}:dashboard:${req.user._id}`;
+    const cached = await cache.get(cacheKey);
+    if (cached) return res.json(cached);
     const campaign = await getBrandCampaign(req.params.id, req.user._id);
     if (!campaign) return res.status(404).json({ message: 'Campaign not found' });
     const [applications, posts] = await Promise.all([
@@ -153,13 +188,15 @@ const getCampaignDashboard = async (req, res) => {
     }, { totalAgreed: 0, totalPaid: 0 });
     paymentSummary.totalPending = Math.max(paymentSummary.totalAgreed - paymentSummary.totalPaid, 0);
 
-    return res.json({
+    const payload = {
       campaign: { ...campaign.toObject(), totalPostsNeeded: totalNeededPosts(campaign) },
       stats: campaign.stats,
       applications: enrichedApplications,
       posts,
       paymentSummary,
-    });
+    };
+    await cache.set(cacheKey, payload, 30);
+    return res.json(payload);
   } catch (error) {
     return res.status(500).json({ message: error.message });
   }
@@ -198,13 +235,16 @@ const reviewApplication = async (req, res) => {
       ? calculateTotalAmount(campaign, application.agreedRates)
       : 0;
     await application.save();
-    await updateCampaignStats(campaign._id);
+    await queueCampaignStats(campaign._id, campaign.brand);
 
     if (application.status === 'accepted') {
+      recommendationService.trackEvent(req.user._id, application.creator, 'User', 'accept').catch(() => {});
       await createNotification(application.creator, 'campaign_accepted', `You've been accepted to ${campaign.title}!`, 'Start preparing your deliverables.', `/creator/campaigns/${campaign._id}/workspace`);
     } else {
+      recommendationService.trackEvent(req.user._id, application.creator, 'User', 'reject').catch(() => {});
       await createNotification(application.creator, 'campaign_rejected', `Your application for ${campaign.title} was not accepted`, application.rejectionReason, '/creator/deals');
     }
+    await invalidateCampaignCaches(campaign._id, campaign.brand, application.creator);
 
     return res.json(application);
   } catch (error) {
@@ -230,7 +270,9 @@ const inviteCreator = async (req, res) => {
       creatorStatsSnapshot: await creatorSnapshot(creator._id),
     });
     await createNotification(creator._id, 'campaign_invite', `You've been invited to join ${campaign.title} by ${req.user.name || 'a brand'}`, 'Review the campaign and accept if it fits.', `/creator/deals/${campaign._id}`);
-    await updateCampaignStats(campaign._id);
+    await queueCampaignStats(campaign._id, campaign.brand);
+    recommendationService.trackEvent(req.user._id, creator._id, 'User', 'invite').catch(() => {});
+    await invalidateCampaignCaches(campaign._id, campaign.brand, creator._id);
     return res.status(201).json(application);
   } catch (error) {
     return res.status(500).json({ message: error.message });
@@ -254,7 +296,7 @@ const reviewPost = async (req, res) => {
     post.approvedAt = req.body.approvalStatus === 'approved' ? now : undefined;
     post.rejectedAt = req.body.approvalStatus === 'rejected' ? now : undefined;
     await post.save();
-    await updateCampaignStats(campaign._id);
+    await queueCampaignStats(campaign._id, campaign.brand);
 
     await createNotification(
       post.creator,
@@ -263,6 +305,7 @@ const reviewPost = async (req, res) => {
       post.approvalNote,
       `/creator/campaigns/${campaign._id}/workspace`,
     );
+    await invalidateCampaignCaches(campaign._id, campaign.brand, post.creator);
     return res.json(post);
   } catch (error) {
     return res.status(500).json({ message: error.message });
@@ -284,11 +327,12 @@ const updatePayment = async (req, res) => {
     application.paymentNote = req.body.paymentNote || '';
     application.paidAt = req.body.paymentStatus === 'paid' ? new Date() : undefined;
     await application.save();
-    await updateCampaignStats(campaign._id);
+    await queueCampaignStats(campaign._id, campaign.brand);
 
     if (application.paymentStatus === 'paid') {
       await createNotification(application.creator, 'payment_paid', `Payment received for ${campaign.title}`, application.paymentNote, `/creator/campaigns/${campaign._id}/workspace`);
     }
+    await invalidateCampaignCaches(campaign._id, campaign.brand, application.creator);
     return res.json(application);
   } catch (error) {
     return res.status(500).json({ message: error.message });
@@ -298,6 +342,9 @@ const updatePayment = async (req, res) => {
 const discoverCampaigns = async (req, res) => {
   try {
     if (!isCreator(req.user)) return res.status(403).json({ message: 'Creator access required' });
+    const cacheKey = `campaigns:discover:${req.user._id}:${JSON.stringify(req.query)}`;
+    const cached = await cache.get(cacheKey);
+    if (cached) return res.json(cached);
     const existing = await CampaignApplication.find({ creator: req.user._id }).select('campaign');
     const excludedCampaigns = existing.map((application) => application.campaign);
     const filter = { status: 'active', _id: { $nin: excludedCampaigns } };
@@ -317,11 +364,13 @@ const discoverCampaigns = async (req, res) => {
     const campaigns = await Campaign.find(filter).populate('brand', 'name profile_pic instagram_profile_pic').sort(sort);
     const brandProfiles = await Profile.find({ user: { $in: campaigns.map((campaign) => campaign.brand._id) } }).select('user displayName avatar brandCategory');
     const profileByUser = new Map(brandProfiles.map((profile) => [profile.user.toString(), profile]));
-    return res.json(campaigns.map((campaign) => ({
+    const payload = campaigns.map((campaign) => ({
       ...campaign.toObject(),
       totalPostsNeeded: totalNeededPosts(campaign),
       brandProfile: profileByUser.get(campaign.brand._id.toString()) || null,
-    })));
+    }));
+    await cache.set(cacheKey, payload, 60);
+    return res.json(payload);
   } catch (error) {
     return res.status(500).json({ message: error.message });
   }
@@ -336,6 +385,7 @@ const getPublicCampaign = async (req, res) => {
       Profile.findOne({ user: campaign.brand._id }),
       CampaignApplication.findOne({ campaign: campaign._id, creator: req.user._id }),
     ]);
+    recommendationService.trackEvent(req.user._id, campaign._id, 'Campaign', 'view').catch(() => {});
     return res.json({ campaign, brandProfile, application });
   } catch (error) {
     return res.status(500).json({ message: error.message });
@@ -361,7 +411,9 @@ const applyToCampaign = async (req, res) => {
       creatorStatsSnapshot: snapshot,
     });
     await createNotification(campaign.brand._id, 'new_application', `New application from @${snapshot.instagramHandle || req.user.name || 'creator'} for ${campaign.title}`, req.body.pitch || '', `/brand/campaigns/${campaign._id}/dashboard#creators`);
-    await updateCampaignStats(campaign._id);
+    await queueCampaignStats(campaign._id, campaign.brand);
+    recommendationService.trackEvent(req.user._id, campaign._id, 'Campaign', 'apply').catch(() => {});
+    await invalidateCampaignCaches(campaign._id, campaign.brand, req.user._id);
     return res.status(201).json(application);
   } catch (error) {
     if (error.code === 11000) return res.status(409).json({ message: 'You have already applied or been invited' });
@@ -377,7 +429,9 @@ const withdrawApplication = async (req, res) => {
     if (application.status !== 'pending') return res.status(400).json({ message: 'Only pending applications can be withdrawn' });
     application.status = 'withdrawn';
     await application.save();
-    await updateCampaignStats(req.params.id);
+    await queueCampaignStats(req.params.id, null);
+    recommendationService.trackEvent(req.user._id, req.params.id, 'Campaign', 'withdraw').catch(() => {});
+    await invalidateCampaignCaches(req.params.id, '*', req.user._id);
     return res.json(application);
   } catch (error) {
     return res.status(500).json({ message: error.message });
@@ -387,6 +441,9 @@ const withdrawApplication = async (req, res) => {
 const listCreatorCampaigns = async (req, res) => {
   try {
     if (!isCreator(req.user)) return res.status(403).json({ message: 'Creator access required' });
+    const cacheKey = `campaigns:creator:${req.user._id}:all`;
+    const cached = await cache.get(cacheKey);
+    if (cached) return res.json(cached);
     const applications = await CampaignApplication.find({ creator: req.user._id })
       .populate({ path: 'campaign', populate: { path: 'brand', select: 'name profile_pic instagram_profile_pic' } })
       .sort({ updatedAt: -1 });
@@ -396,12 +453,14 @@ const listCreatorCampaigns = async (req, res) => {
       map.set(key, [...(map.get(key) || []), post]);
       return map;
     }, new Map());
-    return res.json(applications.map((application) => ({
+    const payload = applications.map((application) => ({
       application,
       campaign: application.campaign,
       posts: postsByCampaign.get(application.campaign?._id?.toString()) || [],
       postsRequired: application.campaign ? requiredPostsPerCreator(application.campaign) : 0,
-    })));
+    }));
+    await cache.set(cacheKey, payload, 30);
+    return res.json(payload);
   } catch (error) {
     return res.status(500).json({ message: error.message });
   }
@@ -410,13 +469,18 @@ const listCreatorCampaigns = async (req, res) => {
 const getCreatorWorkspace = async (req, res) => {
   try {
     if (!isCreator(req.user)) return res.status(403).json({ message: 'Creator access required' });
+    const cacheKey = `campaign:${req.params.id}:workspace:${req.user._id}`;
+    const cached = await cache.get(cacheKey);
+    if (cached) return res.json(cached);
     const application = await CampaignApplication.findOne({ campaign: req.params.id, creator: req.user._id, status: 'accepted' });
     if (!application) return res.status(403).json({ message: 'Accepted application required' });
     const [campaign, posts] = await Promise.all([
       Campaign.findById(req.params.id).populate('brand', 'name profile_pic instagram_profile_pic'),
       CampaignPost.find({ campaign: req.params.id, creator: req.user._id }).sort({ createdAt: 1 }),
     ]);
-    return res.json({ campaign, application, posts, postsRequired: requiredPostsPerCreator(campaign), messagesThreadId: null });
+    const payload = { campaign, application, posts, postsRequired: requiredPostsPerCreator(campaign), messagesThreadId: null };
+    await cache.set(cacheKey, payload, 30);
+    return res.json(payload);
   } catch (error) {
     return res.status(500).json({ message: error.message });
   }
@@ -439,6 +503,10 @@ const submitPost = async (req, res) => {
     );
     if (!allowed) return res.status(400).json({ message: 'This deliverable type is not required' });
 
+    const uploaded = req.file
+      ? await uploadFile(req.file.buffer, req.file.originalname, req.file.mimetype, 'screenshots')
+      : null;
+
     const post = await CampaignPost.create({
       campaign: campaign._id,
       application: application._id,
@@ -446,19 +514,32 @@ const submitPost = async (req, res) => {
       brand: campaign.brand,
       deliverableType: req.body.deliverableType,
       instagramPostUrl: req.body.instagramPostUrl || '',
-      screenshotUrl: req.file ? `/uploads/${req.file.filename}` : '',
+      screenshotUrl: uploaded?.url || '',
       submittedAt: new Date(),
       verified: false,
       approvalStatus: 'pending',
     });
     await createNotification(campaign.brand, 'post_submitted', `@${application.creatorStatsSnapshot?.instagramHandle || req.user.name || 'creator'} submitted a post for review`, req.body.deliverableType, `/brand/campaigns/${campaign._id}/dashboard#content`);
+    const submittedOnTime = !campaign.contentDeadline || post.submittedAt <= campaign.contentDeadline;
+    recommendationService.trackEvent(
+      req.user._id,
+      campaign.brand,
+      'User',
+      submittedOnTime ? 'submit_ontime' : 'submit_late',
+    ).catch(() => {});
 
     let verification = null;
     if (post.deliverableType !== 'story') {
-      verification = await verifyInstagramPost(post._id, application.creatorStatsSnapshot?.instagramHandle || '');
+      await addJob(instagramQueue, 'verify-post', {
+        postId: post._id.toString(),
+        campaignId: campaign._id.toString(),
+        expectedHandle: application.creatorStatsSnapshot?.instagramHandle || '',
+      });
+      verification = { status: 'processing', verified: false };
     } else {
-      await updateCampaignStats(campaign._id);
+      await queueCampaignStats(campaign._id, campaign.brand);
     }
+    await invalidateCampaignCaches(campaign._id, campaign.brand, req.user._id);
 
     return res.status(201).json({ post: verification?.post || post, verification });
   } catch (error) {

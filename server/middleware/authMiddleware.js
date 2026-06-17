@@ -20,6 +20,7 @@ const attachUserFromToken = async (token) => {
 
 const protect = async (req, res, next) => {
   if (req.user) {
+    User.updateOne({ _id: req.user._id }, { lastActiveAt: new Date() }).catch(() => {});
     return next();
   }
 
@@ -34,6 +35,7 @@ const protect = async (req, res, next) => {
 
       req.user = result.user;
       req.sessionId = result.sessionId;
+      User.updateOne({ _id: req.user._id }, { lastActiveAt: new Date() }).catch(() => {});
       return next();
     } catch (error) {
       return res.status(401).json({ message: 'Not authorized, token failed' });

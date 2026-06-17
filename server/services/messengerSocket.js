@@ -5,9 +5,11 @@ const Message = require('../models/Message');
 const Session = require('../models/Session');
 const User = require('../models/User');
 const { markMessagesAsRead } = require('./messengerService');
+const { redis, redisPub, redisSub } = require('../config/redis');
 
 const onlineUsers = new Map();
 let notifyParticipants = () => {};
+const MESSAGE_CHANNEL = 'messenger:deliver';
 
 const parseToken = (request) => {
   const url = new URL(request.url, 'http://localhost');
@@ -20,7 +22,7 @@ const sendJson = (socket, payload) => {
   }
 };
 
-const broadcastToParticipants = (conversation, payload) => {
+const deliverToParticipants = (conversation, payload) => {
   conversation.participants.forEach((participantId) => {
     const sockets = onlineUsers.get(participantId.toString());
     if (!sockets) return;
@@ -29,10 +31,38 @@ const broadcastToParticipants = (conversation, payload) => {
   });
 };
 
-const notifyUser = (userId, payload) => {
+const deliverToUser = (userId, payload) => {
   const sockets = onlineUsers.get(userId.toString());
   if (!sockets) return;
   sockets.forEach((socket) => sendJson(socket, payload));
+};
+
+const publishDelivery = async (payload) => {
+  try {
+    await redisPub.publish(MESSAGE_CHANNEL, JSON.stringify(payload));
+    return true;
+  } catch (error) {
+    console.error(`[messenger:publish] ${error.message}`);
+    return false;
+  }
+};
+
+const broadcastToParticipants = async (conversation, payload) => {
+  const published = await publishDelivery({
+    mode: 'participants',
+    participantIds: conversation.participants.map((participantId) => participantId.toString()),
+    payload,
+  });
+  if (!published) deliverToParticipants(conversation, payload);
+};
+
+const notifyUser = async (userId, payload) => {
+  const published = await publishDelivery({
+    mode: 'user',
+    userId: userId.toString(),
+    payload,
+  });
+  if (!published) deliverToUser(userId, payload);
 };
 
 const verifySocketUser = async (request) => {
@@ -92,6 +122,25 @@ const initMessengerSocket = (server) => {
   const wss = new WebSocketServer({ server, path: '/ws/messenger' });
   notifyParticipants = broadcastToParticipants;
 
+  redisSub.subscribe(MESSAGE_CHANNEL).catch((error) => {
+    console.error(`[messenger:subscribe] ${error.message}`);
+  });
+
+  redisSub.on('message', (channel, raw) => {
+    if (channel !== MESSAGE_CHANNEL) return;
+    try {
+      const message = JSON.parse(raw);
+      if (message.mode === 'participants') {
+        message.participantIds.forEach((participantId) => deliverToUser(participantId, message.payload));
+      }
+      if (message.mode === 'user') {
+        deliverToUser(message.userId, message.payload);
+      }
+    } catch (error) {
+      console.error(`[messenger:deliver] ${error.message}`);
+    }
+  });
+
   wss.on('connection', async (socket, request) => {
     const user = await verifySocketUser(request);
 
@@ -105,8 +154,13 @@ const initMessengerSocket = (server) => {
     const currentSockets = onlineUsers.get(userId) || new Set();
     currentSockets.add(socket);
     onlineUsers.set(userId, currentSockets);
+    redis.setex(`online:${userId}`, 300, '1').catch(() => {});
 
     sendJson(socket, { type: 'connected', userId });
+
+    const presenceInterval = setInterval(() => {
+      redis.setex(`online:${userId}`, 300, '1').catch(() => {});
+    }, 2 * 60 * 1000);
 
     socket.on('message', async (raw) => {
       try {
@@ -166,7 +220,7 @@ const initMessengerSocket = (server) => {
         await conversation.save();
 
         const populated = await message.populate('sender', 'name role');
-        broadcastToParticipants(conversation, {
+        await broadcastToParticipants(conversation, {
           type: 'message',
           conversationId: conversation._id,
           message: populated,
@@ -177,12 +231,14 @@ const initMessengerSocket = (server) => {
     });
 
     socket.on('close', () => {
+      clearInterval(presenceInterval);
       const sockets = onlineUsers.get(userId);
       if (!sockets) return;
 
       sockets.delete(socket);
       if (sockets.size === 0) {
         onlineUsers.delete(userId);
+        redis.del(`online:${userId}`).catch(() => {});
       }
     });
   });

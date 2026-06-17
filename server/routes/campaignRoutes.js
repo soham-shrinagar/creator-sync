@@ -1,6 +1,5 @@
 const express = require('express');
 const multer = require('multer');
-const path = require('path');
 const {
   createCampaign,
   updateCampaign,
@@ -25,13 +24,7 @@ const { protect } = require('../middleware/authMiddleware');
 
 const router = express.Router();
 const upload = multer({
-  storage: multer.diskStorage({
-    destination: path.join(__dirname, '..', 'uploads'),
-    filename: (req, file, cb) => {
-      const safeName = file.originalname.replace(/[^a-z0-9.]/gi, '-').toLowerCase();
-      cb(null, `${Date.now()}-${safeName}`);
-    },
-  }),
+  storage: multer.memoryStorage(),
 });
 
 router.use(protect);

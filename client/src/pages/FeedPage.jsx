@@ -1,6 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import api from '../api/axios';
-import SwipeCard from '../components/SwipeCard';
+import RecommendedCampaignCard from '../components/RecommendedCampaignCard';
+import RecommendedCreatorCard from '../components/RecommendedCreatorCard';
+import { useAuth } from '../context/AuthContext';
+import useRecommendations from '../hooks/useRecommendations';
 
 const INTEREST_OPTIONS = ['Lifestyle', 'Sports', 'Fashion', 'Travel', 'Tech', 'Food & Beverage', 'Gaming', 'Health & Fitness', 'Beauty', 'Finance', 'Education', 'Entertainment', 'Parenting', 'Automotive', 'Pets'];
 const AVAILABILITY_OPTIONS = ['Paid only', 'Gifting only', 'Both'];
@@ -39,11 +42,20 @@ const activeFilterCount = (filters) => Object.entries(filters).filter(
 ).length;
 
 const FeedPage = () => {
+  const { user } = useAuth();
+  const isBrand = user?.role === 'brand';
   const [profiles, setProfiles] = useState([]);
+  const [campaigns, setCampaigns] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [filters, setFilters] = useState(defaultFilters);
   const [showFilters, setShowFilters] = useState(false);
+  const {
+    recommendations,
+    loading: recommendationsLoading,
+    registerView,
+    trackEvent,
+  } = useRecommendations(20);
 
   const queryString = useMemo(() => {
     const params = new URLSearchParams();
@@ -57,8 +69,15 @@ const FeedPage = () => {
     setLoading(true);
     setError('');
     try {
-      const { data } = await api.get(`/swipe/feed${queryString ? `?${queryString}` : ''}`);
-      setProfiles(data);
+      if (isBrand) {
+        const { data } = await api.get(`/recommendations/discover${queryString ? `?${queryString}` : ''}`);
+        setProfiles(data);
+        setCampaigns([]);
+      } else {
+        const { data } = await api.get('/campaigns/discover?sort=newest');
+        setCampaigns(data);
+        setProfiles([]);
+      }
     } catch (err) {
       setError(err.response?.data?.message || 'Could not load your discovery feed');
     } finally {
@@ -66,20 +85,56 @@ const FeedPage = () => {
     }
   };
 
+  // Two-layer data strategy:
+  // 1. fetchFeed() — loads the primary list (profiles for brands, campaigns for creators)
+  //    using role-specific filters and sort from the filter bar.
+  // 2. useRecommendations() — runs a personalised scoring pass in parallel and enriches
+  //    the primary list with score/reasons. Results are merged client-side by userId/campaignId.
+  //    If the hook hasn't loaded yet, the primary list is shown without scores.
   useEffect(() => {
     fetchFeed();
-  }, [queryString]);
+  }, [queryString, isBrand]);
 
-  const handleSwipe = async (toUserId, action) => {
-    try {
-      await api.post('/swipe', { toUserId, action });
-      setProfiles((current) => current.map((profile) => (
-        profile.user._id === toUserId ? { ...profile, likedByMe: true } : profile
-      )));
-    } catch (err) {
-      setError(err.response?.data?.message || 'Could not like this profile');
-    }
-  };
+  const displayedProfiles = useMemo(() => {
+    const recommendedByUserId = new Map();
+    recommendations.forEach((recommendation) => {
+      const profile = recommendation.target;
+      const userId = profile?.user?._id || recommendation.targetId;
+      if (userId) recommendedByUserId.set(userId.toString(), recommendation);
+    });
+
+    const enriched = profiles.map((profile, index) => {
+      const userId = profile?.user?._id || profile?.user;
+      const recommendation = userId ? recommendedByUserId.get(userId.toString()) : null;
+      return recommendation
+        ? { ...profile, ...recommendation, target: profile, originalIndex: index }
+        : { ...profile, score: null, reasons: [], originalIndex: index };
+    });
+
+    if (filters.sort !== 'recommended') return enriched;
+    return enriched.sort((left, right) => {
+      const scoreDiff = (right.score || 0) - (left.score || 0);
+      return scoreDiff || left.originalIndex - right.originalIndex;
+    });
+  }, [filters.sort, profiles, recommendations]);
+
+  const recommendedCampaigns = useMemo(() => (
+    recommendations.filter((recommendation) => recommendation.targetModel === 'Campaign' && recommendation.target)
+  ), [recommendations]);
+
+  const displayedCampaigns = recommendedCampaigns.length
+    ? recommendedCampaigns
+    : campaigns.map((campaign) => ({
+      targetId: campaign._id,
+      targetModel: 'Campaign',
+      target: campaign,
+      score: null,
+      reasons: [],
+    }));
+  const waitingForBrandScores = isBrand
+    && filters.sort === 'recommended'
+    && recommendationsLoading
+    && !displayedProfiles.some((profile) => profile.score !== null && profile.score !== undefined);
 
   const updateFilter = (key, value) => {
     setFilters((current) => ({ ...current, [key]: value }));
@@ -108,6 +163,7 @@ const FeedPage = () => {
           </button>
         </div>
 
+        {isBrand ? (
         <div className="mt-6 space-y-3">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
             <div className="grid flex-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -205,6 +261,7 @@ const FeedPage = () => {
             </div>
           ) : null}
         </div>
+        ) : null}
       </div>
 
       <div className="mx-auto mt-8 max-w-5xl">
@@ -214,16 +271,32 @@ const FeedPage = () => {
           </div>
         ) : null}
 
-        {loading ? (
+        {loading || waitingForBrandScores || (!isBrand && recommendationsLoading && !displayedCampaigns.length) ? (
           <div className="grid gap-4 md:grid-cols-2">
             {Array.from({ length: 4 }).map((_, index) => (
               <div key={index} className="h-72 animate-pulse rounded-lg border border-ink/10 bg-white shadow-soft" />
             ))}
           </div>
-        ) : profiles.length ? (
+        ) : isBrand && displayedProfiles.length ? (
           <div className="grid gap-4 md:grid-cols-2">
-            {profiles.map((profile) => (
-              <SwipeCard key={profile._id} profile={profile} onSwipe={handleSwipe} />
+            {displayedProfiles.map((profile) => (
+              <RecommendedCreatorCard
+                key={profile._id || profile.targetId}
+                recommendation={profile}
+                registerView={registerView}
+                onTrack={trackEvent}
+              />
+            ))}
+          </div>
+        ) : !isBrand && displayedCampaigns.length ? (
+          <div className="grid gap-4 md:grid-cols-2">
+            {displayedCampaigns.map((recommendation) => (
+              <RecommendedCampaignCard
+                key={recommendation.targetId}
+                recommendation={recommendation}
+                registerView={recommendation.score === null ? undefined : registerView}
+                onTrack={trackEvent}
+              />
             ))}
           </div>
         ) : (

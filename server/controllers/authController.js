@@ -43,8 +43,8 @@ const registerUser = async (req, res) => {
     return res.status(400).json({ message: 'All fields are required' });
   }
 
-  if (!['influencer', 'brand'].includes(role)) {
-    return res.status(400).json({ message: 'Role must be influencer or brand' });
+  if (!['influencer', 'creator', 'brand'].includes(role)) {
+    return res.status(400).json({ message: 'Role must be influencer, creator, or brand' });
   }
 
   try {

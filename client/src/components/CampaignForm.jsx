@@ -1,7 +1,8 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../api/axios';
 import { emptyCampaign, money, niches, totalPerCreator } from './campaignUtils';
+import RecommendedCreatorCard from './RecommendedCreatorCard';
 
 const cleanList = (items) => (items || []).map((item) => String(item).trim()).filter(Boolean);
 
@@ -91,6 +92,8 @@ const CampaignForm = ({ initialCampaign, mode = 'create' }) => {
   const [form, setForm] = useState(() => normalizeCampaign(initialCampaign));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [matchingCreators, setMatchingCreators] = useState([]);
+  const [matchingLoading, setMatchingLoading] = useState(false);
   const activeLocked = mode === 'edit' && initialCampaign?.status === 'active';
 
   const computedBudget = useMemo(() => totalPerCreator(form), [form]);
@@ -112,6 +115,41 @@ const CampaignForm = ({ initialCampaign, mode = 'create' }) => {
       [key]: { ...current.deliverables[key], [field]: Number(value) || 0 },
     },
   }));
+
+  useEffect(() => {
+    if (step !== 3) return undefined;
+    const timer = window.setTimeout(async () => {
+      setMatchingLoading(true);
+      try {
+        const params = new URLSearchParams({
+          limit: '5',
+          requirements: JSON.stringify({
+            ...form.requirements,
+            minFollowers: Number(form.requirements.minFollowers) || 0,
+            maxFollowers: Number(form.requirements.maxFollowers) || 0,
+            minEngagementRate: Number(form.requirements.minEngagementRate) || 0,
+            locations: cleanList(form.requirements.locations),
+          }),
+          deliverables: JSON.stringify(form.deliverables),
+          budgetPerCreator: String(form.budgetPerCreator || computedBudget || 0),
+        });
+        const campaignId = initialCampaign?._id || 'draft';
+        const { data } = await api.get(`/recommendations/campaign/${campaignId}?${params.toString()}`);
+        setMatchingCreators(data.recommendations || []);
+      } catch {
+        setMatchingCreators([]);
+      } finally {
+        setMatchingLoading(false);
+      }
+    }, 800);
+    return () => window.clearTimeout(timer);
+  }, [step, form.requirements, form.deliverables, form.budgetPerCreator, computedBudget, initialCampaign?._id]);
+
+  const inviteCreator = async (recommendation) => {
+    if (!initialCampaign?._id) return;
+    await api.post(`/campaigns/${initialCampaign._id}/invite/${recommendation.targetId}`);
+    setMatchingCreators((current) => current.filter((item) => item.targetId !== recommendation.targetId));
+  };
 
   const payloadFor = (status) => {
     const budgetPerCreator = form.budgetPerCreator || computedBudget;
@@ -243,44 +281,70 @@ const CampaignForm = ({ initialCampaign, mode = 'create' }) => {
         ) : null}
 
         {step === 3 ? (
-          <div className="grid gap-5 lg:grid-cols-2">
-            <div>
-              <label className="label">Minimum followers</label>
-              <input className="field" type="number" value={form.requirements.minFollowers} onChange={(event) => setRequirement('minFollowers', Number(event.target.value) || 0)} />
-            </div>
-            <div>
-              <label className="label">Maximum followers</label>
-              <input className="field" type="number" value={form.requirements.maxFollowers} onChange={(event) => setRequirement('maxFollowers', Number(event.target.value) || 0)} />
-            </div>
-            <div>
-              <label className="label">Minimum engagement rate</label>
-              <input className="field" type="range" min="0" max="10" step="0.1" value={form.requirements.minEngagementRate} onChange={(event) => setRequirement('minEngagementRate', Number(event.target.value) || 0)} />
-              <p className="mt-2 text-sm font-bold text-ink/55">{form.requirements.minEngagementRate}%</p>
-            </div>
-            <div>
-              <label className="label">Audience gender preference</label>
-              <select className="field" value={form.requirements.audienceGenderPreference} onChange={(event) => setRequirement('audienceGenderPreference', event.target.value)}>
-                <option>Any</option>
-                <option>Mostly Female</option>
-                <option>Mostly Male</option>
-              </select>
-            </div>
-            <div className="lg:col-span-2">
-              <label className="label">Niches</label>
-              <div className="flex flex-wrap gap-2">
-                {niches.map((niche) => {
-                  const selected = form.requirements.niches.includes(niche);
-                  return (
-                    <button key={niche} type="button" onClick={() => setRequirement('niches', selected ? form.requirements.niches.filter((item) => item !== niche) : [...form.requirements.niches, niche])} className={`rounded-full px-3 py-2 text-sm font-bold ${selected ? 'bg-ink text-white' : 'border border-ink/10 bg-white'}`}>
-                      {niche}
-                    </button>
-                  );
-                })}
+          <div className="grid gap-5 lg:grid-cols-[1fr_21rem]">
+            <div className="grid gap-5 lg:grid-cols-2">
+              <div>
+                <label className="label">Minimum followers</label>
+                <input className="field" type="number" value={form.requirements.minFollowers} onChange={(event) => setRequirement('minFollowers', Number(event.target.value) || 0)} />
+              </div>
+              <div>
+                <label className="label">Maximum followers</label>
+                <input className="field" type="number" value={form.requirements.maxFollowers} onChange={(event) => setRequirement('maxFollowers', Number(event.target.value) || 0)} />
+              </div>
+              <div>
+                <label className="label">Minimum engagement rate</label>
+                <input className="field" type="range" min="0" max="10" step="0.1" value={form.requirements.minEngagementRate} onChange={(event) => setRequirement('minEngagementRate', Number(event.target.value) || 0)} />
+                <p className="mt-2 text-sm font-bold text-ink/55">{form.requirements.minEngagementRate}%</p>
+              </div>
+              <div>
+                <label className="label">Audience gender preference</label>
+                <select className="field" value={form.requirements.audienceGenderPreference} onChange={(event) => setRequirement('audienceGenderPreference', event.target.value)}>
+                  <option>Any</option>
+                  <option>Mostly Female</option>
+                  <option>Mostly Male</option>
+                </select>
+              </div>
+              <div className="lg:col-span-2">
+                <label className="label">Niches</label>
+                <div className="flex flex-wrap gap-2">
+                  {niches.map((niche) => {
+                    const selected = form.requirements.niches.includes(niche);
+                    return (
+                      <button key={niche} type="button" onClick={() => setRequirement('niches', selected ? form.requirements.niches.filter((item) => item !== niche) : [...form.requirements.niches, niche])} className={`rounded-full px-3 py-2 text-sm font-bold ${selected ? 'bg-ink text-white' : 'border border-ink/10 bg-white'}`}>
+                        {niche}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+              <div className="lg:col-span-2">
+                <ListInput label="Location preference" values={form.requirements.locations} onChange={(values) => setRequirement('locations', values)} placeholder="Mumbai, remote, India" />
               </div>
             </div>
-            <div className="lg:col-span-2">
-              <ListInput label="Location preference" values={form.requirements.locations} onChange={(values) => setRequirement('locations', values)} placeholder="Mumbai, remote, India" />
-            </div>
+            <aside className="rounded-lg border border-ink/10 bg-white p-4">
+              <div className="flex items-center justify-between gap-3">
+                <h2 className="text-lg font-extrabold text-ink">Creators matching these requirements</h2>
+                {matchingLoading ? <span className="text-xs font-bold text-ink/45">Loading</span> : null}
+              </div>
+              <div className="mt-4 space-y-3">
+                {matchingCreators.length ? matchingCreators.map((recommendation) => (
+                  <RecommendedCreatorCard
+                    key={recommendation.targetId}
+                    recommendation={recommendation}
+                    compact
+                    action={initialCampaign?._id ? (
+                      <button type="button" onClick={() => inviteCreator(recommendation)} className="btn-secondary text-sm">
+                        Invite
+                      </button>
+                    ) : null}
+                  />
+                )) : (
+                  <div className="rounded-lg bg-ink/[0.04] p-4 text-sm font-bold text-ink/45">
+                    Matching creators will appear as requirements change.
+                  </div>
+                )}
+              </div>
+            </aside>
           </div>
         ) : null}
 

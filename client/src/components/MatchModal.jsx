@@ -5,8 +5,12 @@ const MatchModal = ({ matchedProfile, onClose }) => {
   const navigate = useNavigate();
   const BASE_URL = 'http://localhost:5001';
 
-  const avatarSrc = matchedProfile?.avatar
-    ? `${BASE_URL}/uploads/${matchedProfile.avatar}`
+  const avatarSrc = matchedProfile?.avatar?.startsWith?.('http')
+    ? matchedProfile.avatar
+    : matchedProfile?.avatar?.startsWith?.('/uploads/')
+      ? `${BASE_URL}${matchedProfile.avatar}`
+    : matchedProfile?.avatar
+      ? `${BASE_URL}/uploads/${matchedProfile.avatar}`
     : `https://ui-avatars.com/api/?name=${encodeURIComponent(matchedProfile?.displayName || '?')}&background=d67a51&color=fff&size=200`;
 
   return (

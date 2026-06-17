@@ -18,6 +18,7 @@ export const proxiedInstagramImage = (url) => {
 export const avatarUrl = (profile = {}, fallbackName = 'CS') => {
   const source = profile.avatar || profile.instagram_profile_pic || profile.profile_pic || profile.user?.instagram_profile_pic || profile.user?.profile_pic || '';
   if (source?.startsWith?.('http')) return proxiedInstagramImage(source);
+  if (source?.startsWith?.('/uploads/')) return `${BASE_URL}${source}`;
   if (source) return `${BASE_URL}/uploads/${source}`;
   return `https://ui-avatars.com/api/?name=${encodeURIComponent(profile.displayName || profile.name || fallbackName)}&background=4b7f75&color=fff&size=240`;
 };

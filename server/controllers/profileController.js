@@ -1,5 +1,8 @@
 const Profile = require('../models/Profile');
 const User = require('../models/User');
+const recommendationService = require('../services/recommendationService');
+const { uploadFile } = require('../services/storageService');
+const cache = require('../services/cacheService');
 
 const SHARED_REQUIRED_FIELDS = ['displayName', 'bio', 'location'];
 const INFLUENCER_REQUIRED_FIELDS = ['handle', 'platform', 'availability'];
@@ -85,6 +88,9 @@ const getMyProfile = async (req, res) => {
     if (!profile) {
       return res.status(404).json({ message: 'Profile not found' });
     }
+    if (req.user?.role === 'brand' && ['creator', 'influencer'].includes(profile.user?.role)) {
+      recommendationService.trackEvent(req.user._id, profile.user._id, 'User', 'view').catch(() => {});
+    }
     return res.json(profile);
   } catch (error) {
     return res.status(500).json({ message: error.message });
@@ -106,7 +112,8 @@ const updateMyProfile = async (req, res) => {
     }
 
     if (req.file) {
-      updates.avatar = req.file.filename;
+      const uploaded = await uploadFile(req.file.buffer, req.file.originalname, req.file.mimetype, 'avatars');
+      updates.avatar = uploaded.url;
     }
 
     const arrayFields = ['interests', 'pastBrands', 'campaignInterests', 'campaignTypes', 'activeCampaigns'];
@@ -139,6 +146,8 @@ const updateMyProfile = async (req, res) => {
     ).populate('user', USER_PROFILE_FIELDS);
 
     await User.findByIdAndUpdate(req.user._id, { onboardingComplete: true });
+    await cache.delPattern(`profile:${req.user._id}:*`);
+    await cache.delPattern('recommendations:*');
 
     return res.json(profile);
   } catch (error) {

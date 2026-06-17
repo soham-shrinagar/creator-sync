@@ -28,7 +28,10 @@ const campaignPostSchema = new mongoose.Schema({
   },
   approvalStatus: {
     type: String,
-    enum: ['pending', 'approved', 'rejected', 'live'],
+    // 'pending' → submitted, awaiting brand review
+    // 'live'    → brand approved (goes live immediately)
+    // 'rejected'→ brand rejected, creator must resubmit
+    enum: ['pending', 'live', 'rejected'],
     default: 'pending',
   },
   approvalNote: { type: String, default: '' },

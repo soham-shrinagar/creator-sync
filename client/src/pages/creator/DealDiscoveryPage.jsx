@@ -2,7 +2,9 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../../api/axios';
 import { daysUntil, deliverableRows, money, niches } from '../../components/campaignUtils';
+import RecommendedCampaignCard from '../../components/RecommendedCampaignCard';
 import { useAuth } from '../../context/AuthContext';
+import useRecommendations from '../../hooks/useRecommendations';
 
 const DealDiscoveryPage = () => {
   const { user } = useAuth();
@@ -10,6 +12,7 @@ const DealDiscoveryPage = () => {
   const [filters, setFilters] = useState({ contentType: '', niche: '', location: '', minPay: '', maxPay: '', sort: 'newest' });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const { recommendations, loading: recommendationsLoading, registerView, trackEvent } = useRecommendations(20);
 
   useEffect(() => {
     const params = new URLSearchParams();
@@ -31,6 +34,30 @@ const DealDiscoveryPage = () => {
         <div className="eyebrow">Creator Deals</div>
         <h1 className="mt-4 page-title">Open Deals</h1>
       </div>
+
+      {recommendations.length ? (
+        <section className="mt-6">
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <h2 className="text-2xl font-extrabold text-ink">Deals you&apos;ll love</h2>
+          </div>
+          <div className="flex gap-4 overflow-x-auto pb-2">
+            {recommendations.slice(0, 5).map((recommendation) => (
+              <RecommendedCampaignCard
+                key={recommendation.targetId}
+                recommendation={recommendation}
+                registerView={registerView}
+                onTrack={trackEvent}
+              />
+            ))}
+          </div>
+        </section>
+      ) : recommendationsLoading ? (
+        <div className="mt-6 flex gap-4 overflow-hidden">
+          {Array.from({ length: 3 }).map((_, index) => (
+            <div key={index} className="h-72 min-w-[18rem] animate-pulse rounded-lg border border-ink/10 bg-white" />
+          ))}
+        </div>
+      ) : null}
 
       <div className="mt-6 grid gap-3 rounded-lg border border-ink/10 bg-white/85 p-4 lg:grid-cols-6">
         <select className="field" value={filters.contentType} onChange={(event) => update('contentType', event.target.value)}>

@@ -1,214 +1,436 @@
-const creatorRoles = ['influencer', 'creator'];
+const mongoose = require('mongoose');
+const Campaign = require('../models/Campaign');
+const CampaignApplication = require('../models/CampaignApplication');
+const CampaignPost = require('../models/CampaignPost');
+const Profile = require('../models/Profile');
+const RecommendationCache = require('../models/RecommendationCache');
+const User = require('../models/User');
+const UserEvent = require('../models/UserEvent');
+const cacheService = require('./cacheService');
 
-const isCreatorRole = (role) => creatorRoles.includes(role);
-
-const BUDGET_RANK = {
-  'Micro (< ₹10k)': 1,
-  'Mid (₹10k–₹50k)': 2,
-  'Premium (₹50k+)': 3,
+const WEIGHTS = {
+  early: { content: 0.6, behaviour: 0.4 },
+  mature: { content: 0.4, behaviour: 0.6 },
 };
 
-const AVAILABILITY_RANK = {
-  'Gifting only': 1,
-  'Both': 2,
-  'Paid only': 3,
+const COLLABORATIVE_BONUS = 15;
+const CACHE_TTL_HOURS = 6;
+const BATCH_SIZE = 50;
+
+const EVENT_POINTS = {
+  view: 2,
+  save: 10,
+  apply: 20,
+  invite: 20,
+  accept: 25,
+  reject: -10,
+  withdraw: -5,
+  complete: 30,
+  review_positive: 30,
+  review_negative: -25,
+  submit_ontime: 10,
+  submit_late: -10,
 };
 
-const PRIORITY_WEIGHTS = {
-  niche: { niche: 0.45, money: 0.15, collab: 0.15, requirements: 0.15, location: 0.10 },
-  money: { niche: 0.15, money: 0.45, collab: 0.10, requirements: 0.20, location: 0.10 },
-  collab: { niche: 0.20, money: 0.10, collab: 0.45, requirements: 0.15, location: 0.10 },
-  requirements: { niche: 0.15, money: 0.20, collab: 0.10, requirements: 0.45, location: 0.10 },
-  balanced: { niche: 0.30, money: 0.20, collab: 0.20, requirements: 0.20, location: 0.10 },
+const creatorRoles = ['creator', 'influencer'];
+const toId = (value) => value?._id || value;
+const normalize = (value) => String(value || '').trim().toLowerCase();
+const asArray = (value) => (Array.isArray(value) ? value.filter(Boolean) : []);
+const number = (...values) => {
+  const found = values.find((value) => value !== undefined && value !== null && value !== '');
+  return Number(found) || 0;
 };
 
-const overlapScore = (left = [], right = []) => {
-  if (!left.length || !right.length) return 0;
-  const leftSet = new Set(left.map((item) => item.toLowerCase()));
-  const matches = right.filter((item) => leftSet.has(item.toLowerCase())).length;
-  const union = new Set([...left.map((i) => i.toLowerCase()), ...right.map((i) => i.toLowerCase())]).size;
-  return Math.round((matches / union) * 100);
+const getProfile = (profileMap, userId) => profileMap.get(userId.toString()) || null;
+
+const creatorStats = (creator, profile) => ({
+  followerCount: number(creator.followerCount, creator.follower_count, profile?.followerCount),
+  engagementRate: number(creator.engagementRate, creator.engagement_rate, profile?.engagementRate),
+  niches: asArray(creator.niches).length ? creator.niches : asArray(profile?.interests),
+  location: creator.location || profile?.location || '',
+  expectedRate: number(creator.expectedRate, profile?.expectedRate),
+  audienceGender: creator.audienceGender || profile?.audienceGender || '',
+});
+
+const campaignAverageRate = (campaign) => {
+  const rates = [
+    campaign.deliverables?.reels?.ratePerPost,
+    campaign.deliverables?.stories?.ratePerPost,
+    campaign.deliverables?.staticPosts?.ratePerPost,
+  ].map(Number).filter((rate) => rate > 0);
+  if (rates.length) return rates.reduce((sum, rate) => sum + rate, 0) / rates.length;
+  return number(campaign.budgetPerCreator);
 };
 
-const computeNicheScore = (viewer, target) => {
-  const viewerIsCreator = isCreatorRole(viewer.role);
-  const viewerNiches = viewerIsCreator ? viewer.interests : viewer.campaignInterests;
-  const targetNiches = viewerIsCreator ? target.campaignInterests : target.interests;
+const deliverableTypes = (campaign) => {
+  const types = [];
+  if (campaign.deliverables?.reels?.count > 0) types.push('reel');
+  if (campaign.deliverables?.stories?.count > 0) types.push('story');
+  if (campaign.deliverables?.staticPosts?.count > 0) types.push('static_post');
+  return types;
+};
 
-  let score = overlapScore(viewerNiches, targetNiches);
-
-  if (!viewerIsCreator && target.brandCategory && viewer.campaignInterests?.includes(target.brandCategory)) {
-    score = Math.min(100, score + 15);
+const sameRegionScore = (brandLocation, locations = [], creatorLocation = '') => {
+  const preferred = asArray(locations).map(normalize).filter(Boolean);
+  const creator = normalize(creatorLocation);
+  const brand = normalize(brandLocation);
+  if (!preferred.length && !brand) return { points: 15, reason: 'No location restriction' };
+  if (preferred.some((location) => creator && (creator.includes(location) || location.includes(creator)))) {
+    return { points: 15, reason: 'Location matches' };
   }
-  if (viewerIsCreator && target.brandCategory && viewer.interests?.includes(target.brandCategory)) {
-    score = Math.min(100, score + 15);
+  if (brand && creator && (brand.includes(creator) || creator.includes(brand))) {
+    return { points: 8, reason: 'Nearby location fit' };
   }
-
-  return score;
+  return { points: 0, reason: '' };
 };
 
-const computeMoneyScore = (viewer, target) => {
-  const viewerIsCreator = isCreatorRole(viewer.role);
-  const availability = viewerIsCreator ? viewer.availability : target.availability;
-  const budgetTier = viewerIsCreator ? target.budgetTier : viewer.budgetTier;
+const calculateContentScore = async (brand, creator, campaign = null, profileMap = new Map()) => {
+  const brandProfile = getProfile(profileMap, brand._id);
+  const creatorProfile = getProfile(profileMap, creator._id);
+  const stats = creatorStats(creator, creatorProfile);
+  const requirements = campaign?.requirements || {};
+  const targetNiches = asArray(requirements.niches).length
+    ? requirements.niches
+    : asArray(brand.targetNiches).length
+      ? brand.targetNiches
+      : asArray(brandProfile?.campaignInterests);
+  const reasons = [];
+  let score = 0;
 
-  if (!availability || !budgetTier) return 40;
+  const creatorNiches = stats.niches;
+  const matched = creatorNiches.filter((niche) => targetNiches.map(normalize).includes(normalize(niche)));
+  const nicheScore = creatorNiches.length ? (matched.length / Math.max(creatorNiches.length, 1)) * 30 : 0;
+  score += nicheScore;
+  if (matched.length) reasons.push(`Niche match: ${matched.slice(0, 2).join(', ')}`);
 
-  const budgetRank = BUDGET_RANK[budgetTier] || 0;
-  if (!budgetRank) return 40;
-
-  if (availability === 'Paid only') {
-    if (budgetRank >= 2) return 100;
-    if (budgetRank === 1) return 55;
+  const minFollowers = number(requirements.minFollowers, campaign?.minFollowers);
+  const maxFollowers = number(requirements.maxFollowers, campaign?.maxFollowers);
+  const inFollowerRange = stats.followerCount >= minFollowers && (!maxFollowers || stats.followerCount <= maxFollowers);
+  if (inFollowerRange) {
+    score += 20;
+    reasons.push('Follower range fits');
+  } else if (
+    stats.followerCount >= minFollowers * 0.8
+    && (!maxFollowers || stats.followerCount <= maxFollowers * 1.2)
+  ) {
+    score += 10;
   }
-  if (availability === 'Gifting only') {
-    return budgetRank === 1 ? 85 : 70;
-  }
-  if (availability === 'Both') {
-    return 60 + budgetRank * 12;
+
+  const minEngagement = number(requirements.minEngagementRate, campaign?.minEngagementRate);
+  if (stats.engagementRate >= minEngagement) {
+    score += 20;
+    reasons.push('Engagement rate fits');
+  } else if (stats.engagementRate >= minEngagement - 1) {
+    score += 10;
   }
 
-  return 50;
+  const location = sameRegionScore(brandProfile?.location, requirements.locations, stats.location);
+  score += location.points;
+  if (location.reason) reasons.push(location.reason);
+
+  const audiencePreference = requirements.audienceGenderPreference || campaign?.audienceGenderPreference || 'Any';
+  if (!audiencePreference || audiencePreference === 'Any' || normalize(audiencePreference) === normalize(stats.audienceGender)) {
+    score += 10;
+  }
+
+  const completedPosts = await CampaignPost.find({ creator: creator._id }).select('approvalStatus').limit(50);
+  if (!completedPosts.length) {
+    score += 3;
+  } else if (completedPosts.every((post) => post.approvalStatus !== 'rejected')) {
+    score += 5;
+    reasons.push('Strong past delivery');
+  } else {
+    score += 2;
+  }
+
+  return { score: Math.round(Math.min(100, score)), reasons };
 };
 
-const computeCollabScore = (viewer, target) => {
-  const viewerIsCreator = isCreatorRole(viewer.role);
-  const brandTypes = viewerIsCreator ? target.campaignTypes : viewer.campaignTypes;
-  const creatorPlatform = viewerIsCreator ? viewer.platform : target.platform;
+const calculateContentScoreCreator = async (creator, campaign, profileMap = new Map()) => {
+  const creatorProfile = getProfile(profileMap, creator._id);
+  const stats = creatorStats(creator, creatorProfile);
+  const requirements = campaign.requirements || {};
+  const reasons = [];
+  let score = 0;
 
-  if (!brandTypes?.length) return 35;
+  const requiredNiches = asArray(requirements.niches);
+  const matched = stats.niches.filter((niche) => requiredNiches.map(normalize).includes(normalize(niche)));
+  score += requiredNiches.length ? (matched.length / Math.max(requiredNiches.length, 1)) * 35 : 15;
+  if (matched.length) reasons.push(`Fits ${matched.slice(0, 2).join(', ')}`);
 
-  let score = 50 + Math.min(brandTypes.length, 4) * 8;
-
-  const videoPlatforms = ['Instagram', 'YouTube', 'TikTok'];
-  const hasVideoCollab = brandTypes.some((type) => /reel|video|story|post/i.test(type));
-  if (hasVideoCollab && videoPlatforms.includes(creatorPlatform)) {
-    score = Math.min(100, score + 20);
+  const avgCampaignRate = campaignAverageRate(campaign);
+  if (!stats.expectedRate || avgCampaignRate >= stats.expectedRate) {
+    score += 25;
+    reasons.push('Pay fits expectations');
+  } else if (avgCampaignRate >= stats.expectedRate * 0.8) {
+    score += 12;
   }
 
-  return Math.min(100, score);
-};
-
-const computeRequirementsScore = (viewer, target) => {
-  const viewerIsCreator = isCreatorRole(viewer.role);
-  const availability = viewerIsCreator ? viewer.availability : target.availability;
-  const budgetTier = viewerIsCreator ? target.budgetTier : viewer.budgetTier;
-  const activeCampaigns = viewerIsCreator ? target.activeCampaigns : viewer.activeCampaigns;
-
-  let score = 30;
-
-  if (availability === 'Both') score += 25;
-  else if (availability) score += 15;
-
-  if (budgetTier) score += 15;
-  if (activeCampaigns?.length) score += Math.min(25, activeCampaigns.length * 8);
-
-  const viewerAudience = viewerIsCreator ? viewer.targetAudience : target.targetAudience;
-  const targetAudience = viewerIsCreator ? target.targetAudience : viewer.targetAudience;
-  if (viewerAudience && targetAudience) {
-    const viewerWords = viewerAudience.toLowerCase().split(/\W+/).filter(Boolean);
-    const targetWords = new Set(targetAudience.toLowerCase().split(/\W+/).filter(Boolean));
-    const shared = viewerWords.filter((word) => targetWords.has(word)).length;
-    score += Math.min(15, shared * 5);
+  const minFollowers = number(requirements.minFollowers);
+  if (stats.followerCount >= minFollowers * 1.1) {
+    score += 20;
+    reasons.push('Follower requirement cleared');
+  } else if (stats.followerCount >= minFollowers) {
+    score += 10;
+  } else {
+    return null;
   }
 
-  return Math.min(100, score);
+  const requiredTypes = deliverableTypes(campaign);
+  const pastTypes = await CampaignPost.distinct('deliverableType', { creator: creator._id });
+  const hasDoneType = requiredTypes.some((type) => pastTypes.includes(type));
+  score += hasDoneType ? 20 : 10;
+  if (hasDoneType) reasons.push('Relevant content experience');
+
+  return { score: Math.round(Math.min(100, score)), reasons };
 };
 
-const computeLocationScore = (viewer, target, locationFilter = '') => {
-  const viewerLoc = (viewer.location || '').trim().toLowerCase();
-  const targetLoc = (target.location || '').trim().toLowerCase();
-  const filterLoc = (locationFilter || '').trim().toLowerCase();
-
-  if (!targetLoc) return filterLoc ? 0 : 40;
-  if (filterLoc && !targetLoc.includes(filterLoc)) return 0;
-  if (filterLoc && targetLoc.includes(filterLoc)) return 100;
-  if (viewerLoc && targetLoc && (viewerLoc.includes(targetLoc) || targetLoc.includes(viewerLoc))) return 100;
-
-  const viewerParts = viewerLoc.split(/[,\s]+/).filter(Boolean);
-  const targetParts = targetLoc.split(/[,\s]+/).filter(Boolean);
-  const shared = viewerParts.filter((part) => targetParts.includes(part)).length;
-  if (shared) return 60 + shared * 15;
-
-  return 35;
+const calculateBehaviourScore = async (actorId, targetId) => {
+  const events = await UserEvent.find({ actor: actorId, target: targetId }).select('points createdAt');
+  const sum = events.reduce((total, event) => {
+    const daysAgo = (Date.now() - event.createdAt.getTime()) / 86400000;
+    if (daysAgo > 90) return total + event.points * 0.5;
+    if (daysAgo > 30) return total + event.points * 0.75;
+    return total + event.points;
+  }, 0);
+  return Math.min(100, Math.max(0, Math.round(sum / 2)));
 };
 
-const computeMatchScore = (viewerProfile, targetProfile, options = {}) => {
-  const priority = PRIORITY_WEIGHTS[options.priority] ? options.priority : 'balanced';
-  const weights = PRIORITY_WEIGHTS[priority];
+const getCollaborativeBonus = async (brandId, creatorId) => {
+  const brandCampaigns = await Campaign.find({ brand: brandId }).select('_id');
+  const accepted = await CampaignApplication.find({
+    campaign: { $in: brandCampaigns.map((campaign) => campaign._id) },
+    status: 'accepted',
+  }).distinct('creator');
 
-  const breakdown = {
-    niche: computeNicheScore(viewerProfile, targetProfile),
-    money: computeMoneyScore(viewerProfile, targetProfile),
-    collab: computeCollabScore(viewerProfile, targetProfile),
-    requirements: computeRequirementsScore(viewerProfile, targetProfile),
-    location: computeLocationScore(viewerProfile, targetProfile, options.location),
-  };
+  if (!accepted.length) return 0;
 
-  const weighted = Object.entries(weights).reduce(
-    (sum, [key, weight]) => sum + breakdown[key] * weight,
-    0,
+  const similarBrands = await CampaignApplication.aggregate([
+    { $match: { creator: { $in: accepted }, status: 'accepted' } },
+    { $lookup: { from: 'campaigns', localField: 'campaign', foreignField: '_id', as: 'campaignDoc' } },
+    { $unwind: '$campaignDoc' },
+    { $group: { _id: '$campaignDoc.brand', shared: { $sum: 1 } } },
+    { $match: { _id: { $ne: new mongoose.Types.ObjectId(brandId) }, shared: { $gte: 2 } } },
+    { $sort: { shared: -1 } },
+    { $limit: 10 },
+  ]);
+
+  const campaigns = await Campaign.find({ brand: { $in: similarBrands.map((brand) => brand._id) } }).select('_id');
+  const recommendedByPeers = await CampaignApplication.exists({
+    campaign: { $in: campaigns.map((campaign) => campaign._id) },
+    creator: creatorId,
+    status: 'accepted',
+  });
+
+  return recommendedByPeers ? COLLABORATIVE_BONUS : 0;
+};
+
+const getCreatorCollaborativeBonus = async (creatorId, campaignId) => {
+  const appliedCampaigns = await CampaignApplication.find({ creator: creatorId }).distinct('campaign');
+  if (!appliedCampaigns.length) return 0;
+  const similarCreators = await CampaignApplication.aggregate([
+    { $match: { campaign: { $in: appliedCampaigns } } },
+    { $group: { _id: '$creator', shared: { $sum: 1 } } },
+    { $match: { _id: { $ne: new mongoose.Types.ObjectId(creatorId) }, shared: { $gte: 2 } } },
+    { $limit: 20 },
+  ]);
+  const exists = await CampaignApplication.exists({
+    creator: { $in: similarCreators.map((item) => item._id) },
+    campaign: campaignId,
+  });
+  return exists ? COLLABORATIVE_BONUS : 0;
+};
+
+const saveCache = async (userId, userType, recommendations, contextKey = '') => {
+  const generatedAt = new Date();
+  const expiresAt = new Date(generatedAt.getTime() + CACHE_TTL_HOURS * 60 * 60 * 1000);
+  await RecommendationCache.findOneAndUpdate(
+    { userId, contextKey },
+    { userId, userType, contextKey, recommendations, generatedAt, expiresAt },
+    { upsert: true, new: true, setDefaultsOnInsert: true },
   );
-
-  const fitPercent = Math.max(0, Math.min(100, Math.round(weighted)));
-
-  return { fitPercent, breakdown, priority };
+  return { recommendations, generatedAt, expiresAt, fromCache: false };
 };
 
-const buildProfileFilter = (viewerProfile, query = {}) => {
-  const filter = {};
-  const viewerIsCreator = isCreatorRole(viewerProfile.role);
+const addRanks = (items) => items
+  .sort((a, b) => b.score - a.score)
+  .slice(0, 50)
+  .map((item, index) => ({ ...item, rank: index + 1 }));
 
-  if (query.location) {
-    filter.location = { $regex: query.location.trim(), $options: 'i' };
+const eventCountFor = (actorId) => UserEvent.countDocuments({ actor: actorId });
+
+const generateForBrand = async (brandId, campaignContext = null, contextKey = '') => {
+  const [brand, brandProfile] = await Promise.all([
+    User.findById(brandId),
+    Profile.findOne({ user: brandId }),
+  ]);
+  if (!brand) return [];
+
+  const campaign = campaignContext || await Campaign.findOne({
+    brand: brandId,
+    status: { $in: ['active', 'draft'] },
+  }).sort({ status: 1, updatedAt: -1 });
+
+  const brandCampaigns = await Campaign.find({ brand: brandId }).select('_id');
+  const excludedCreators = await CampaignApplication.find({
+    campaign: { $in: brandCampaigns.map((item) => item._id) },
+    status: { $in: ['pending', 'accepted'] },
+  }).distinct('creator');
+
+  const creators = await User.find({
+    _id: { $nin: excludedCreators },
+    role: { $in: creatorRoles },
+    $or: [
+      { instagram_verified: true },
+      { follower_count: { $gt: 0 } },
+    ],
+  }).select('-password');
+
+  const profiles = await Profile.find({ user: { $in: [brandId, ...creators.map((creator) => creator._id)] } });
+  const profileMap = new Map(profiles.map((profile) => [profile.user.toString(), profile]));
+  if (brandProfile && !profileMap.has(brandId.toString())) profileMap.set(brandId.toString(), brandProfile);
+
+  const count = await eventCountFor(brandId);
+  const weights = count > 20 ? WEIGHTS.mature : WEIGHTS.early;
+  const recommendations = [];
+
+  for (let i = 0; i < creators.length; i += BATCH_SIZE) {
+    const batch = creators.slice(i, i + BATCH_SIZE);
+    const scored = await Promise.all(batch.map(async (creator) => {
+      const contentResult = await calculateContentScore(brand, creator, campaign, profileMap);
+      if (!contentResult) return null;
+      const [behaviourScore, collaborativeBonus] = await Promise.all([
+        calculateBehaviourScore(brandId, creator._id),
+        getCollaborativeBonus(brandId, creator._id),
+      ]);
+      const score = Math.min(100, Math.round(
+        contentResult.score * weights.content + behaviourScore * weights.behaviour + collaborativeBonus,
+      ));
+      return {
+        targetId: creator._id,
+        targetModel: 'User',
+        score,
+        contentScore: contentResult.score,
+        behaviourScore,
+        collaborativeBonus,
+        reasons: [
+          ...contentResult.reasons,
+          ...(collaborativeBonus > 0 ? ['Similar brands loved them'] : []),
+          ...(behaviourScore > 40 ? ['Based on your activity'] : []),
+        ].slice(0, 6),
+      };
+    }));
+    recommendations.push(...scored.filter(Boolean));
   }
 
-  if (query.niche) {
-    const nicheField = viewerIsCreator ? 'campaignInterests' : 'interests';
-    filter[nicheField] = query.niche;
+  const ranked = addRanks(recommendations);
+  if (contextKey !== null) {
+    await saveCache(brandId, brand.role, ranked, contextKey);
   }
-
-  if (query.availability && !viewerIsCreator) {
-    filter.availability = query.availability;
-  }
-
-  if (query.budgetTier && viewerIsCreator) {
-    filter.budgetTier = query.budgetTier;
-  }
-
-  if (query.campaignType && viewerIsCreator) {
-    filter.campaignTypes = query.campaignType;
-  }
-
-  return filter;
+  return ranked;
 };
 
-const sortProfiles = (profiles, sortBy) => {
-  const sorted = [...profiles];
+const generateForCreator = async (creatorId) => {
+  const creator = await User.findById(creatorId);
+  if (!creator) return [];
 
-  switch (sortBy) {
-    case 'followers':
-      return sorted.sort((a, b) => (b.followerCount || 0) - (a.followerCount || 0));
-    case 'engagement':
-      return sorted.sort((a, b) => (b.engagementRate || 0) - (a.engagementRate || 0));
-    case 'recent':
-      return sorted.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
-    case 'budget':
-      return sorted.sort(
-        (a, b) => (BUDGET_RANK[b.budgetTier] || 0) - (BUDGET_RANK[a.budgetTier] || 0),
-      );
-    case 'location':
-      return sorted.sort((a, b) => (a.location || '').localeCompare(b.location || ''));
-    case 'recommended':
-    default:
-      return sorted.sort((a, b) => (b.fitPercent || 0) - (a.fitPercent || 0));
+  const existing = await CampaignApplication.find({ creator: creatorId }).distinct('campaign');
+  const campaigns = await Campaign.find({
+    _id: { $nin: existing },
+    status: 'active',
+    applicationDeadline: { $gt: new Date() },
+  }).populate('brand', 'name profile_pic instagram_profile_pic');
+
+  const profiles = await Profile.find({ user: { $in: [creatorId, ...campaigns.map((campaign) => campaign.brand?._id).filter(Boolean)] } });
+  const profileMap = new Map(profiles.map((profile) => [profile.user.toString(), profile]));
+  const count = await eventCountFor(creatorId);
+  const weights = count > 20 ? WEIGHTS.mature : WEIGHTS.early;
+  const recommendations = [];
+
+  for (let i = 0; i < campaigns.length; i += BATCH_SIZE) {
+    const batch = campaigns.slice(i, i + BATCH_SIZE);
+    const scored = await Promise.all(batch.map(async (campaign) => {
+      const contentResult = await calculateContentScoreCreator(creator, campaign, profileMap);
+      if (!contentResult) return null;
+      const [behaviourScore, collaborativeBonus] = await Promise.all([
+        calculateBehaviourScore(creatorId, campaign.brand?._id || campaign.brand),
+        getCreatorCollaborativeBonus(creatorId, campaign._id),
+      ]);
+      const score = Math.min(100, Math.round(
+        contentResult.score * weights.content + behaviourScore * weights.behaviour + collaborativeBonus,
+      ));
+      return {
+        targetId: campaign._id,
+        targetModel: 'Campaign',
+        score,
+        contentScore: contentResult.score,
+        behaviourScore,
+        collaborativeBonus,
+        reasons: [
+          ...contentResult.reasons,
+          ...(collaborativeBonus > 0 ? ['Creators like you applied'] : []),
+          ...(behaviourScore > 40 ? ['Based on your activity'] : []),
+        ].slice(0, 6),
+      };
+    }));
+    recommendations.push(...scored.filter(Boolean));
   }
+
+  const ranked = addRanks(recommendations);
+  await saveCache(creatorId, creator.role, ranked);
+  return ranked;
+};
+
+const getRecommendationsForUser = async (userId, userType, limit = 20, contextKey = '') => {
+  const cache = await RecommendationCache.findOne({ userId, contextKey });
+  if (cache && cache.expiresAt > new Date()) {
+    return {
+      recommendations: cache.recommendations.slice(0, limit),
+      generatedAt: cache.generatedAt,
+      fromCache: true,
+    };
+  }
+
+  RecommendationCache.deleteOne({ userId, contextKey }).catch(() => {});
+  const recommendations = userType === 'brand'
+    ? await generateForBrand(userId, null, contextKey)
+    : await generateForCreator(userId);
+
+  return {
+    recommendations: recommendations.slice(0, limit),
+    generatedAt: new Date(),
+    fromCache: false,
+  };
+};
+
+const trackEvent = async (actorId, targetId, targetModel, eventType, metadata = {}) => {
+  if (!EVENT_POINTS[eventType]) {
+    throw new Error('Invalid recommendation event type');
+  }
+  const event = await UserEvent.create({
+    actor: actorId,
+    target: targetId,
+    targetModel,
+    eventType,
+    points: EVENT_POINTS[eventType],
+    metadata,
+  });
+  await RecommendationCache.deleteMany({ userId: actorId });
+  await cacheService.delPattern(`recommendations:${actorId}:*`);
+  return event;
 };
 
 module.exports = {
-  computeMatchScore,
-  buildProfileFilter,
-  sortProfiles,
-  isCreatorRole,
-  creatorRoles,
+  WEIGHTS,
+  COLLABORATIVE_BONUS,
+  CACHE_TTL_HOURS,
+  EVENT_POINTS,
+  calculateContentScore,
+  calculateContentScoreCreator,
+  calculateBehaviourScore,
+  getCollaborativeBonus,
+  generateForBrand,
+  generateForCreator,
+  getRecommendationsForUser,
+  trackEvent,
 };

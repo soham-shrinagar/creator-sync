@@ -36,4 +36,6 @@ export const formatReadReceiptTime = (dateString) => {
 export const isImageAttachment = (attachment) => attachment?.mimetype?.startsWith('image/');
 export const isVideoAttachment = (attachment) => attachment?.mimetype?.startsWith('video/');
 
-export const attachmentUrl = (attachment, baseUrl) => `${baseUrl}${attachment.url}`;
+export const attachmentUrl = (attachment, baseUrl) => (
+  attachment?.url?.startsWith?.('http') ? attachment.url : `${baseUrl}${attachment.url}`
+);

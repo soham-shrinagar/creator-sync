@@ -91,22 +91,12 @@ export default {
         ember: '0 20px 60px rgba(246, 101, 15, 0.18)'
       },
       animation: {
-        'swipe-left': 'swipeLeft 0.4s ease forwards',
-        'swipe-right': 'swipeRight 0.4s ease forwards',
         'pop-in': 'popIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275)',
         'fade-up': 'fadeUp 0.5s ease forwards',
         'pulse-glow': 'pulseGlow 3s ease-in-out infinite',
         drift: 'drift 8s ease-in-out infinite',
       },
       keyframes: {
-        swipeLeft: {
-          '0%': { transform: 'translateX(0) rotate(0deg)', opacity: '1' },
-          '100%': { transform: 'translateX(-120%) rotate(-20deg)', opacity: '0' }
-        },
-        swipeRight: {
-          '0%': { transform: 'translateX(0) rotate(0deg)', opacity: '1' },
-          '100%': { transform: 'translateX(120%) rotate(20deg)', opacity: '0' }
-        },
         popIn: {
           '0%': { transform: 'scale(0.8)', opacity: '0' },
           '100%': { transform: 'scale(1)', opacity: '1' }

@@ -3,8 +3,6 @@ import { Link } from 'react-router-dom';
 import api from '../api/axios';
 import StatCard from '../components/StatCard';
 
-const BASE_URL = 'http://localhost:5001';
-
 const proxiedInstagramImage = (url) => {
   if (!url) return '';
   if (!url.startsWith('http')) return url;
@@ -85,7 +83,7 @@ const DashboardPage = () => {
           <div className="eyebrow">Analytics</div>
           <h1 className="mt-4 page-title">Dashboard</h1>
           <p className="page-lead">
-            Track how interest turns into matches and where your profile is gaining traction.
+            Track how discovery, recommendations, and profile activity are gaining traction.
           </p>
         </div>
         <Link to="/feed" className="btn-primary w-fit">
@@ -95,9 +93,9 @@ const DashboardPage = () => {
 
       <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard label="Total Matches" value={stats.totalMatches} color="brand" />
-        <StatCard label="Likes Received" value={stats.likesReceived} color="teal" />
-        <StatCard label="Match Rate" value={`${stats.matchRate}%`} color="orange" sub={`${stats.likesSent} likes sent`} />
-        <StatCard label="Profile Views" value={stats.profileViews} color="rose" sub={`${stats.passesSent} passes sent`} />
+        <StatCard label="Positive Signals" value={stats.likesReceived} color="teal" />
+        <StatCard label="Conversion Rate" value={`${stats.matchRate}%`} color="orange" sub={`${stats.likesSent} signals sent`} />
+        <StatCard label="Profile Views" value={stats.profileViews} color="rose" sub={`${stats.passesSent} negative signals`} />
       </div>
 
       <section className="panel mt-8 overflow-hidden">
@@ -114,8 +112,8 @@ const DashboardPage = () => {
               const avatarSrc = profile.avatar?.startsWith?.('http')
                 ? proxiedInstagramImage(profile.avatar)
                 : profile.avatar
-                  ? `${BASE_URL}/uploads/${profile.avatar}`
-                : `https://ui-avatars.com/api/?name=${encodeURIComponent(profile.displayName)}&background=4b7f75&color=fff&size=200`;
+                  ? profile.avatar
+                  : `https://ui-avatars.com/api/?name=${encodeURIComponent(profile.displayName)}&background=4b7f75&color=fff&size=200`;
 
               return (
                 <Link

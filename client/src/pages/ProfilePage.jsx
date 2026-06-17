@@ -42,6 +42,7 @@ const proxiedInstagramImage = (url) => {
 const resolveAvatar = (avatar, displayName, fallbackUrl = '') => {
   if (fallbackUrl) return proxiedInstagramImage(fallbackUrl);
   if (avatar?.startsWith?.('http')) return proxiedInstagramImage(avatar);
+  if (avatar?.startsWith?.('/uploads/')) return `${BASE_URL}${avatar}`;
   if (avatar) return `${BASE_URL}/uploads/${avatar}`;
   return `https://ui-avatars.com/api/?name=${encodeURIComponent(displayName || 'CS')}&background=4b7f75&color=fff&size=240`;
 };
@@ -227,15 +228,6 @@ const ProfilePage = () => {
     fetchProfile();
   }, [isOwnProfile, userId]);
 
-  const handleSwipe = async (action) => {
-    try {
-      setActionError('');
-      await api.post('/swipe', { toUserId: profile.user._id, action });
-    } catch (err) {
-      setActionError(err.response?.data?.message || 'Action failed');
-    }
-  };
-
   const refreshInstagramStats = async () => {
     try {
       setActionError('');
@@ -299,7 +291,6 @@ const ProfilePage = () => {
 
   const isInfluencerProfile = profile.role === 'influencer' || profile.role === 'creator';
   const tags = isInfluencerProfile ? profile.interests : profile.campaignInterests;
-  const canSwipe = !isOwnProfile && profile.user?._id !== user?._id && profile.user?.role !== user?.role;
   const canStartChat = !isOwnProfile && profile.user?._id !== user?._id && (
     profile.user?.role !== user?.role
   );
@@ -369,15 +360,10 @@ const ProfilePage = () => {
                     Edit profile
                   </Link>
                 </>
-              ) : canSwipe ? (
+              ) : canStartChat ? (
                 <>
-                  {canStartChat ? (
-                    <button onClick={() => setChatTarget(profile.user._id)} className="btn-primary text-sm">
-                      {chatLabel}
-                    </button>
-                  ) : null}
-                  <button onClick={() => handleSwipe('like')} className="btn-secondary text-sm">
-                    Like profile
+                  <button onClick={() => setChatTarget(profile.user._id)} className="btn-primary text-sm">
+                    {chatLabel}
                   </button>
                 </>
               ) : (

@@ -1,14 +1,19 @@
-const Swipe = require('../models/Swipe');
 const Match = require('../models/Match');
 const Profile = require('../models/Profile');
+const UserEvent = require('../models/UserEvent');
+const cache = require('../services/cacheService');
 
 const getDashboardStats = async (req, res) => {
   try {
     const userId = req.user._id;
+    const cacheKey = `analytics:dashboard:${userId}`;
+    const cached = await cache.get(cacheKey);
+    if (cached) return res.json(cached);
 
-    const likesReceived = await Swipe.countDocuments({ toUser: userId, action: 'like' });
-    const likesSent = await Swipe.countDocuments({ fromUser: userId, action: 'like' });
-    const passesSent = await Swipe.countDocuments({ fromUser: userId, action: 'pass' });
+    const positiveEvents = ['save', 'apply', 'invite', 'accept'];
+    const likesReceived = await UserEvent.countDocuments({ target: userId, eventType: { $in: positiveEvents } });
+    const likesSent = await UserEvent.countDocuments({ actor: userId, eventType: { $in: positiveEvents } });
+    const passesSent = await UserEvent.countDocuments({ actor: userId, eventType: { $in: ['reject', 'withdraw'] } });
     const totalMatches = await Match.countDocuments({
       $or: [{ user1: userId }, { user2: userId }],
     });
@@ -25,9 +30,9 @@ const getDashboardStats = async (req, res) => {
       })
     );
 
-    const profileViews = await Swipe.countDocuments({ toUser: userId });
+    const profileViews = await UserEvent.countDocuments({ target: userId, eventType: 'view' });
 
-    return res.json({
+    const payload = {
       likesReceived,
       likesSent,
       passesSent,
@@ -35,7 +40,9 @@ const getDashboardStats = async (req, res) => {
       profileViews,
       recentMatches: enrichedRecent.filter((item) => item.profile),
       matchRate: likesSent > 0 ? ((totalMatches / likesSent) * 100).toFixed(1) : 0,
-    });
+    };
+    await cache.set(cacheKey, payload, 60);
+    return res.json(payload);
   } catch (error) {
     return res.status(500).json({ message: error.message });
   }

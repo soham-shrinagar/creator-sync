@@ -5,6 +5,8 @@ const Profile = require('../models/Profile');
 const User = require('../models/User');
 const { markMessagesAsRead, unreadMessageFilter } = require('../services/messengerService');
 const { emitReadReceipts, notifyParticipants } = require('../services/messengerSocket');
+const { uploadFile } = require('../services/storageService');
+const cache = require('../services/cacheService');
 
 const creatorRoles = ['influencer', 'creator'];
 
@@ -203,16 +205,20 @@ const sendMessage = async (req, res) => {
       return res.status(404).json({ message: 'Conversation not found' });
     }
 
+    const uploaded = req.file
+      ? await uploadFile(req.file.buffer, req.file.originalname, req.file.mimetype, 'attachments')
+      : null;
+
     const message = await Message.create({
       conversation: conversation._id,
       sender: req.user._id,
       body,
-      attachment: req.file ? {
-        filename: req.file.filename,
+      attachment: req.file && uploaded ? {
+        filename: uploaded.filename,
         originalName: req.file.originalname,
         mimetype: req.file.mimetype,
         size: req.file.size,
-        url: `/uploads/${req.file.filename}`,
+        url: uploaded.url,
       } : undefined,
       readReceipts: [{ user: req.user._id, readAt: new Date() }],
       readBy: [req.user._id],
@@ -228,6 +234,7 @@ const sendMessage = async (req, res) => {
       conversationId: conversation._id,
       message: populated,
     });
+    await cache.delPattern(`messenger:${req.user._id}:*`);
     return res.status(201).json(populated);
   } catch (error) {
     return res.status(500).json({ message: error.message });

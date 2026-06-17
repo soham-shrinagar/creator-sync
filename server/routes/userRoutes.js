@@ -8,8 +8,8 @@ const router = express.Router();
 router.patch('/role', requireAuth, async (req, res) => {
   try {
     const { role } = req.body;
-    if (!['brand', 'creator'].includes(role)) {
-      return res.status(400).json({ message: 'Role must be brand or creator' });
+    if (!['influencer', 'creator', 'brand'].includes(role)) {
+      return res.status(400).json({ message: 'Role must be influencer, creator, or brand' });
     }
 
     const user = await User.findByIdAndUpdate(req.user._id, { $set: { role } }, { new: true }).select('-password');

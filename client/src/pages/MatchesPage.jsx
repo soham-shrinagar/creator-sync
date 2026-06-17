@@ -54,7 +54,7 @@ const MatchesPage = () => {
         <div className="panel w-full max-w-md p-8 text-center">
           <h2 className="page-title">No matches yet</h2>
           <p className="page-lead mx-auto">
-            Keep swiping — mutual interest will show up here.
+            Mutual interest from past connections will show up here.
           </p>
         </div>
       </div>
@@ -72,7 +72,7 @@ const MatchesPage = () => {
           </p>
         </div>
         <button onClick={() => navigate('/feed')} className="btn-primary w-fit">
-          Keep discovering
+          Discover creators
         </button>
       </div>
 

@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import api from '../../api/axios';
 import { Badge, daysUntil, deliverableRows, formatDate, money } from '../../components/campaignUtils';
+import RecommendedCreatorCard from '../../components/RecommendedCreatorCard';
 
 const tabs = ['overview', 'creators', 'content', 'analytics', 'payments'];
 
@@ -20,6 +21,8 @@ const CampaignDashboardPage = () => {
   const [creatorFilter, setCreatorFilter] = useState('all');
   const [contentFilter, setContentFilter] = useState('all');
   const [error, setError] = useState('');
+  const [suggestedCreators, setSuggestedCreators] = useState([]);
+  const [suggestionsHidden, setSuggestionsHidden] = useState(() => localStorage.getItem(`campaign-${id}-hide-suggestions`) === 'true');
 
   const loadDashboard = async () => {
     setError('');
@@ -34,6 +37,13 @@ const CampaignDashboardPage = () => {
   useEffect(() => {
     loadDashboard();
   }, [id]);
+
+  useEffect(() => {
+    if (suggestionsHidden) return;
+    api.get(`/recommendations/campaign/${id}?limit=3`)
+      .then(({ data: response }) => setSuggestedCreators(response.recommendations || []))
+      .catch(() => setSuggestedCreators([]));
+  }, [id, suggestionsHidden]);
 
   const campaign = data?.campaign;
   const applications = data?.applications || [];
@@ -81,6 +91,17 @@ const CampaignDashboardPage = () => {
     const paymentNote = window.prompt('Payment note') || '';
     await api.patch(`/campaigns/${id}/applications/${application._id}/payment`, { paymentStatus, paymentNote });
     loadDashboard();
+  };
+
+  const inviteSuggestedCreator = async (recommendation) => {
+    await api.post(`/campaigns/${id}/invite/${recommendation.targetId}`);
+    setSuggestedCreators((current) => current.filter((item) => item.targetId !== recommendation.targetId));
+    loadDashboard();
+  };
+
+  const dismissSuggestions = () => {
+    localStorage.setItem(`campaign-${id}-hide-suggestions`, 'true');
+    setSuggestionsHidden(true);
   };
 
   if (error) return <div className="page-shell"><div className="panel p-8 text-center font-bold text-[#a8322b]">{error}</div></div>;
@@ -148,6 +169,28 @@ const CampaignDashboardPage = () => {
 
       {tab === 'creators' ? (
         <section id="creators" className="panel mt-6 overflow-x-auto p-5">
+          {!suggestionsHidden && suggestedCreators.length ? (
+            <div className="mb-5 rounded-lg border border-ink/10 bg-white p-4">
+              <div className="mb-3 flex items-center justify-between gap-3">
+                <h2 className="text-xl font-extrabold text-ink">Suggested creators to invite</h2>
+                <button type="button" onClick={dismissSuggestions} className="btn-secondary text-sm">Dismiss</button>
+              </div>
+              <div className="grid gap-3 md:grid-cols-3">
+                {suggestedCreators.map((recommendation) => (
+                  <RecommendedCreatorCard
+                    key={recommendation.targetId}
+                    recommendation={recommendation}
+                    compact
+                    action={(
+                      <button type="button" onClick={() => inviteSuggestedCreator(recommendation)} className="btn-secondary text-sm">
+                        Invite
+                      </button>
+                    )}
+                  />
+                ))}
+              </div>
+            </div>
+          ) : null}
           <div className="mb-4 flex flex-wrap gap-2">
             {['all', 'pending', 'accepted', 'rejected'].map((item) => <button key={item} type="button" onClick={() => setCreatorFilter(item)} className={`rounded-full px-3 py-1 text-xs font-bold capitalize ${creatorFilter === item ? 'bg-ink text-white' : 'bg-ink/[0.06]'}`}>{item}</button>)}
           </div>
